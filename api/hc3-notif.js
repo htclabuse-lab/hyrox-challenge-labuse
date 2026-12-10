@@ -650,6 +650,21 @@ function mailPackPhotoInfoDuoHC3(prenom) {
   };
 }
 
+function mailBonsPodium(prenom) {
+  const salut = prenom ? `Salut <strong>${prenom}</strong>,` : 'Salut,';
+  return {
+    subject: '🥇 Tes bons podium HC #3 sont arrivés !',
+    html: '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#111;line-height:1.6;font-size:15px;">'
+      + '<p>' + salut + '</p>'
+      + '<p>On a (enfin !) les bons Intersport de vos podiums HC #3 🎉</p>'
+      + '<p><strong>Tu peux venir les récupérer à la Buse à partir de vendredi 12 décembre.</strong></p>'
+      + '<p>Encore un énorme <strong>BRAVO</strong> pour ta perf\' sur le Challenge — tu l\'as largement mérité 💪🔥</p>'
+      + '<p>On a hâte de te revoir pour la suite !</p>'
+      + '<p><strong>Hyrox Training Club La Buse</strong><br>Maryan, Romuald et Stéphanie</p>'
+      + '</div>'
+  };
+}
+
 async function resendBatch(resendKey, emails, cle) {
   const resp = await fetch('https://api.resend.com/emails/batch', {
     method: 'POST',
@@ -768,6 +783,48 @@ export default async function handler(req, res) {
         envoyes += await resendBatch(resendKey, emails, `hc3-packphoto-batch${Math.floor(i / BATCH_SIZE) + 1}${cleSuffixe}`);
       }
       return res.status(200).json({ envoye: true, envoyes, variantes });
+    }
+
+    if (b.mode === 'bons_podium') {
+      // Mail aux 10 équipes 🥇 HC #3 qui n'ont pas eu leur bon Intersport (bons de rattrapage à récupérer à la Buse).
+      // Dossards figés : 154 (CBG), 162 (Las chiquitas), 165 (Sub50'), 166 (Les Mum's), 182 (Les Baddies),
+      // 186 (On lâche rien!), 190 (Blondie et brownie), 197 (Les biquettes), 198 (Girls Power), 199 (Les mams).
+      const DOSSARDS_BONS_PODIUM = [154, 162, 165, 166, 182, 186, 190, 197, 198, 199];
+      const { data, error } = await db.from('Inscriptions')
+        .select('id,dossard,prenom,nom,email,co1_prenom,co1_nom,co1_email,nom_equipe')
+        .in('dossard', DOSSARDS_BONS_PODIUM)
+        .gte('heure_depart', '2026-11-15')
+        .lt('heure_depart', '2026-11-16');
+      if (error) return res.status(500).json({ error: error.message });
+      const envois = [];
+      const dejaVu = new Set();
+      for (const r of data || []) {
+        if (r.email && r.email.includes('@') && !dejaVu.has(r.email.toLowerCase())) {
+          envois.push({ dossard: r.dossard, prenom: r.prenom, email: r.email, equipe: r.nom_equipe, role: 'capitaine' });
+          dejaVu.add(r.email.toLowerCase());
+        }
+        if (r.co1_email && r.co1_email.includes('@') && !dejaVu.has(r.co1_email.toLowerCase())) {
+          envois.push({ dossard: r.dossard, prenom: r.co1_prenom, email: r.co1_email, equipe: r.nom_equipe, role: 'co1' });
+          dejaVu.add(r.co1_email.toLowerCase());
+        }
+      }
+      if (!envois.length) return res.status(400).json({ error: 'aucun destinataire' });
+      if (b.envoyer !== true) {
+        if (b.test_to) {
+          const cleSuffixe = b.cle_suffixe ? `-${String(b.cle_suffixe).replace(/[^a-z0-9_-]/gi,'')}` : '-test';
+          const m = mailBonsPodium('TestPrenom');
+          await resendBatch(resendKey, [{ from: FROM, to: b.test_to, reply_to: REPLY_TO, subject: '[TEST] ' + m.subject, html: m.html }], `hc3-bonspodium-test${cleSuffixe}`);
+          return res.status(200).json({ test_envoye: true, to: b.test_to, nb_envois: envois.length });
+        }
+        return res.status(200).json({ dry_run: true, nb_envois: envois.length, envois });
+      }
+      const cleSuffixe = b.cle_suffixe ? `-${String(b.cle_suffixe).replace(/[^a-z0-9_-]/gi,'')}` : '-v1';
+      const emails = envois.map(e => {
+        const m = mailBonsPodium(e.prenom);
+        return { from: FROM, to: e.email, reply_to: REPLY_TO, ...m };
+      });
+      const envoyes = await resendBatch(resendKey, emails, `hc3-bonspodium-batch${cleSuffixe}`);
+      return res.status(200).json({ envoye: true, envoyes });
     }
 
     if (b.mode === 'temps_correction') {
