@@ -32,6 +32,10 @@ import { createClient } from '@supabase/supabase-js';
 //     salle en travaux, pas de cours d'ici fin septembre, reprise le samedi
 //     3 octobre, et rien n'est prélevé pour septembre.
 //
+//  9. mode 'vacances' (mot de passe JUGES_PASSWORD requis) — pause de fin
+//     d'année : dernier cours le 19 décembre, rien les 26/12 et 02/01,
+//     reprise le 9 janvier.
+//
 //  8. mode 'apres_essai' (mot de passe JUGES_PASSWORD requis) — l'enfant est
 //     venu faire sa séance d'essai : on l'invite à s'inscrire pour de bon.
 //
@@ -399,6 +403,27 @@ function mailCarnetDebloque(rows) {
   return { subject: '🎟️ Training Kids — la réservation est de nouveau ouverte', html: enveloppe('Réservation débloquée', corps) };
 }
 
+// Mail de pause vacances : les samedis sans cours et la date de reprise.
+function mailVacances(rows) {
+  const r0 = rows[0];
+  const parent = esc((r0.prenom || '').trim()) || 'à vous';
+  const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant');
+  const listeNoms = enfants.length > 2
+    ? enfants.slice(0, -1).join(', ') + ' et ' + enfants[enfants.length - 1]
+    : enfants.join(' et ');
+  const corps = `
+<p>Salut ${parent},</p>
+<p>Un petit mot sur le calendrier de fin d'année pour ${listeNoms}.</p>
+<p>📅 <strong>Le dernier cours de l'année est le samedi 19 décembre.</strong></p>
+<p>Il n'y aura <strong>pas de cours le samedi 26 décembre ni le samedi 2 janvier</strong> : on fait une pause pendant les vacances, et toute l'équipe en profite pour souffler un peu 😊</p>
+<p>🎉 <strong>Reprise le samedi 9 janvier</strong>, aux horaires habituels :<br>
+&nbsp;&nbsp;• Groupe 1 : <strong>8h45 à 9h30</strong><br>
+&nbsp;&nbsp;• Groupe 2 : <strong>9h30 à 10h30</strong></p>
+<p>Pour les familles au carnet : ces deux samedis ne sont plus proposés à la réservation, vos séances sont donc intactes.</p>
+<p>Très belles fêtes à tous, et à l'année prochaine 💪</p>`;
+  return { subject: 'Training Kids — pause pendant les vacances', html: enveloppe('Pause pendant les vacances', corps) };
+}
+
 async function envoyer(resendKey, to, { subject, html }) {
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -419,7 +444,7 @@ export default async function handler(req, res) {
   const db = createClient(SUPABASE_URL, serviceKey);
 
   const body = req.body || {};
-  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : body.mode === 'carnet_debloque' ? 'carnet_debloque' : 'auto';
+  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : body.mode === 'carnet_debloque' ? 'carnet_debloque' : body.mode === 'vacances' ? 'vacances' : 'auto';
 
   try {
     // ------------------------------------------------------------ mode auto
@@ -448,7 +473,7 @@ export default async function handler(req, res) {
     if (ids.length === 0) return res.status(400).json({ error: 'ids requis (liste explicite, non vide)' });
     const dryRun = body.dry_run === true || body.dry_run === 1 || body.dry_run === '1';
 
-    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
+    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
     // Lien de paiement Stripe du mois dû, fourni par l'orga (mode 'impaye').
     const lienPaiement = String(body.lien_paiement || '').trim();
     if (mode === 'impaye' && !/^https:\/\//.test(lienPaiement)) return res.status(400).json({ error: 'lien_paiement requis (https://…)' });
@@ -456,7 +481,7 @@ export default async function handler(req, res) {
     if (error) return res.status(500).json({ error: error.message });
 
     const resultats = [];
-    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque') {
+    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances') {
       // Un mail par parent : regroupe les fiches par email (fratrie)
       const parEmail = new Map();
       for (const r of rows) {
@@ -474,7 +499,8 @@ export default async function handler(req, res) {
           : mode === 'pascours' ? mailPasCours(grp)
           : mode === 'impaye' ? mailImpaye(grp, lienPaiement)
           : mode === 'apres_essai' ? mailApresEssai(grp)
-          : mode === 'carnet_debloque' ? mailCarnetDebloque(grp) : mailOuverture(grp);
+          : mode === 'carnet_debloque' ? mailCarnetDebloque(grp)
+          : mode === 'vacances' ? mailVacances(grp) : mailOuverture(grp);
         const ids = grp.map(r => r.id), enfants = grp.map(r => r.co1_prenom);
         if (!emailValide(to)) { resultats.push({ ids, skipped: 'email invalide' }); continue; }
         if (dryRun) { resultats.push({ ids, to, enfants, subject: m.subject, dry_run: true }); continue; }
