@@ -32,6 +32,9 @@ import { createClient } from '@supabase/supabase-js';
 //     salle en travaux, pas de cours d'ici fin septembre, reprise le samedi
 //     3 octobre, et rien n'est prélevé pour septembre.
 //
+//  8. mode 'apres_essai' (mot de passe JUGES_PASSWORD requis) — l'enfant est
+//     venu faire sa séance d'essai : on l'invite à s'inscrire pour de bon.
+//
 //  7. mode 'impaye' (mot de passe JUGES_PASSWORD requis) — prélèvement mensuel
 //     échoué : l'abonnement Stripe a été coupé. Deux étapes pour la famille,
 //     régler le mois dû via `lien_paiement`, puis refaire l'inscription.
@@ -349,6 +352,31 @@ L'abonnement n'existe plus, le paiement ci-dessus ne le relance pas. Il faut ref
   return { subject: `Training Kids — deux choses à faire pour ${listeNoms}`, html: enveloppe('Régulariser l\'abonnement', corps) };
 }
 
+// Mail après la séance d'essai : proposer l'inscription.
+function mailApresEssai(rows) {
+  const r0 = rows[0];
+  const parent = esc((r0.prenom || '').trim()) || 'à vous';
+  const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant');
+  const listeNoms = enfants.join(' et ');
+  const plusieurs = enfants.length > 1;
+  const corps = `
+<p>Salut ${parent},</p>
+<p>Merci d'avoir amené ${listeNoms} à la séance d'essai samedi dernier 😊</p>
+<p>Si ça ${plusieurs ? 'leur' : 'lui'} a plu, voici comment ${plusieurs ? 'les inscrire' : "l'inscrire"} pour de bon :</p>
+<p><a href="${PAGE_INSCRIPTION}" style="display:inline-block;background:#A6D402;color:#0a0a0a;font-weight:800;padding:12px 20px;border-radius:8px;text-decoration:none;margin:8px 0;">👉 Inscrire mon enfant</a><br>
+<span style="font-size:12px;color:#888;">Si le bouton ne marche pas, copie cette adresse dans ton navigateur :<br><a href="${PAGE_INSCRIPTION}" style="color:#A6D402;">${PAGE_INSCRIPTION}</a></span></p>
+<p>💰 Deux formules :<br>
+&nbsp;&nbsp;• <strong>30 €/mois</strong>, prélevés le 1er de chaque mois, sans engagement de durée<br>
+&nbsp;&nbsp;• ou un <strong>carnet de 10 séances à 120 €</strong>, si ${plusieurs ? 'ils viennent' : 'il/elle vient'} de temps en temps</p>
+<p>⏰ Les cours ont lieu le samedi à Crossfit La Buse :<br>
+&nbsp;&nbsp;• Groupe 1 : <strong>8h45 à 9h30</strong><br>
+&nbsp;&nbsp;• Groupe 2 : <strong>9h30 à 10h30</strong></p>
+<p>⚠️ Les groupes sont limités à <strong>12 enfants</strong>, et les places partent vite. Tant que l'inscription n'est pas faite, ${plusieurs ? 'ils ne sont pas attendus' : "il/elle n'est pas attendu(e)"} au cours.</p>
+<p>Si ce n'est finalement pas pour ${plusieurs ? 'eux' : 'lui/elle'}, dis-le-moi simplement, ça libère la place pour une autre famille — aucun souci 😊</p>
+<p>Une question ? Réponds à ce mail.</p>`;
+  return { subject: `Training Kids — inscrire ${listeNoms} après la séance d'essai ?`, html: enveloppe("Alors, cette séance d'essai ?", corps) };
+}
+
 async function envoyer(resendKey, to, { subject, html }) {
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -369,7 +397,7 @@ export default async function handler(req, res) {
   const db = createClient(SUPABASE_URL, serviceKey);
 
   const body = req.body || {};
-  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : 'auto';
+  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : 'auto';
 
   try {
     // ------------------------------------------------------------ mode auto
@@ -398,7 +426,7 @@ export default async function handler(req, res) {
     if (ids.length === 0) return res.status(400).json({ error: 'ids requis (liste explicite, non vide)' });
     const dryRun = body.dry_run === true || body.dry_run === 1 || body.dry_run === '1';
 
-    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
+    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
     // Lien de paiement Stripe du mois dû, fourni par l'orga (mode 'impaye').
     const lienPaiement = String(body.lien_paiement || '').trim();
     if (mode === 'impaye' && !/^https:\/\//.test(lienPaiement)) return res.status(400).json({ error: 'lien_paiement requis (https://…)' });
@@ -406,7 +434,7 @@ export default async function handler(req, res) {
     if (error) return res.status(500).json({ error: error.message });
 
     const resultats = [];
-    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye') {
+    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai') {
       // Un mail par parent : regroupe les fiches par email (fratrie)
       const parEmail = new Map();
       for (const r of rows) {
@@ -422,7 +450,8 @@ export default async function handler(req, res) {
         const m = mode === 'travaux' ? mailTravaux(grp) : mode === 'rappel' ? mailRappel(grp)
           : mode === 'carnet' ? mailCarnet(grp) : mode === 'essai' ? mailEssai(grp)
           : mode === 'pascours' ? mailPasCours(grp)
-          : mode === 'impaye' ? mailImpaye(grp, lienPaiement) : mailOuverture(grp);
+          : mode === 'impaye' ? mailImpaye(grp, lienPaiement)
+          : mode === 'apres_essai' ? mailApresEssai(grp) : mailOuverture(grp);
         const ids = grp.map(r => r.id), enfants = grp.map(r => r.co1_prenom);
         if (!emailValide(to)) { resultats.push({ ids, skipped: 'email invalide' }); continue; }
         if (dryRun) { resultats.push({ ids, to, enfants, subject: m.subject, dry_run: true }); continue; }
