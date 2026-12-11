@@ -66,6 +66,8 @@
     .rules li { margin: 4px 0 4px 1rem; }
     .checkboxes label.long { align-items: flex-start; line-height: 1.5; }
     .checkboxes label.long input { margin-top: 2px; flex-shrink: 0; }
+    .dispo { background: #0f1400; border: 1px solid #A6D402; border-radius: 10px; padding: 12px; font-size: 13px; color: #e6f2c8; margin-bottom: 1rem; line-height: 1.6; }
+    .dispo .l { margin-top: 4px; }
     .warn { background: #2a1a00; border: 1px solid #FFA726; border-radius: 10px; padding: 12px; font-size: 13px; color: #ffd9a0; margin-bottom: 1rem; line-height: 1.5; }
   </style>
 </head>
@@ -78,6 +80,8 @@
     <div class="slogan">BOUGE. DÉPASSE-TOI. AMUSE-TOI.</div>
     <div class="date">Tous les samedis matin</div>
   </div>
+
+  <div id="msg-places" class="dispo" style="display:none;"></div>
 
   <div id="msg-complet" class="warn" style="display:none;"></div>
 
@@ -172,6 +176,22 @@
       const l = document.getElementById('label-carnet');
       if (l) l.style.display = 'none';
     }
+    // Places restantes, affichées en permanence : personne ne doit découvrir
+    // qu'un groupe est plein après avoir rempli le formulaire.
+    const lignes = Object.keys(j.places).map(k => {
+      const g = j.groupes[k] || {}, pl = j.places[k];
+      const n = pl.libres;
+      const txt = pl.complet ? 'complet' : (n + ' place' + (n > 1 ? 's' : '') + ' restante' + (n > 1 ? 's' : ''));
+      const coul = pl.complet ? '#ff4d4d' : (n <= 3 ? '#FFA726' : '#A6D402');
+      return '<div class="l">\u2022 <strong>' + g.label + '</strong> \u00b7 ' + g.horaire
+        + ' \u2014 <span style="color:' + coul + ';font-weight:800;">' + txt + '</span></div>';
+    }).join('');
+    const elP = document.getElementById('msg-places');
+    elP.innerHTML = '<strong>\ud83d\udcc5 Places disponibles aujourd\'hui</strong>' + lignes
+      + '<div class="l" style="margin-top:8px;color:#aaa;">Les groupes sont limit\u00e9s \u00e0 ' + (j.max || 12)
+      + ' enfants. Au-del\u00e0, l\'inscription bascule en <strong>liste d\'attente</strong>, sans aucun paiement.</div>';
+    elP.style.display = 'block';
+
     const complets = Object.keys(j.places).filter(k => j.places[k].complet)
       .map(k => (j.groupes[k] || {}).label + ' (' + (j.groupes[k] || {}).horaire + ')');
     if (complets.length) {
