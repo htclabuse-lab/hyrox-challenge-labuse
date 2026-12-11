@@ -357,7 +357,9 @@ function mailApresEssai(rows) {
   const r0 = rows[0];
   const parent = esc((r0.prenom || '').trim()) || 'à vous';
   const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant');
-  const listeNoms = enfants.join(' et ');
+  const listeNoms = enfants.length > 2
+    ? enfants.slice(0, -1).join(', ') + ' et ' + enfants[enfants.length - 1]
+    : enfants.join(' et ');
   const plusieurs = enfants.length > 1;
   const corps = `
 <p>Salut ${parent},</p>
@@ -375,6 +377,26 @@ function mailApresEssai(rows) {
 <p>Si ce n'est finalement pas pour ${plusieurs ? 'eux' : 'lui/elle'}, dis-le-moi simplement, ça libère la place pour une autre famille — aucun souci 😊</p>
 <p>Une question ? Réponds à ce mail.</p>`;
   return { subject: `Training Kids — inscrire ${listeNoms} après la séance d'essai ?`, html: enveloppe("Alors, cette séance d'essai ?", corps) };
+}
+
+// Mail aux carnets quand le créneau s'affichait complet à tort : des fiches
+// d'essai y occupaient une place. Le créneau est rouvert, on les prévient.
+function mailCarnetDebloque(rows) {
+  const r0 = rows[0];
+  const parent = esc((r0.prenom || '').trim()) || 'à vous';
+  const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant');
+  const listeNoms = enfants.join(' et ');
+  const restantes = rows.map(r => `${esc((r.co1_prenom || '').trim())} : <strong>${r.seances_restantes === null || r.seances_restantes === undefined ? 0 : r.seances_restantes} séance(s)</strong>`).join(' · ');
+  const corps = `
+<p>Salut ${parent},</p>
+<p>Tu n'arrivais pas à réserver les séances de ${listeNoms} : <strong>le problème venait de chez nous</strong>, et il est réglé 🙏</p>
+<p>Des enfants venus faire une séance d'essai étaient restés comptés dans le créneau, qui s'affichait donc complet à tort. Leurs fiches ont été retirées, <strong>la réservation est de nouveau ouverte</strong> — pour ce samedi comme pour les suivants.</p>
+<p><a href="${PAGE_RESERVATION}" style="display:inline-block;background:#A6D402;color:#0a0a0a;font-weight:800;padding:12px 20px;border-radius:8px;text-decoration:none;margin:8px 0;">🎟️ Réserver une séance</a><br>
+<span style="font-size:12px;color:#888;">Si le bouton ne marche pas, copie cette adresse dans ton navigateur :<br><a href="${PAGE_RESERVATION}" style="color:#A6D402;">${PAGE_RESERVATION}</a></span></p>
+<p>👉 Tu saisis <strong>ton email d'inscription</strong> et <strong>le prénom de l'enfant</strong>, et tu coches les samedis qui t'arrangent.</p>
+<p>🎟️ Il reste — ${restantes}.</p>
+<p>Désolée pour le dérangement, et merci de nous avoir prévenus 😊</p>`;
+  return { subject: '🎟️ Training Kids — la réservation est de nouveau ouverte', html: enveloppe('Réservation débloquée', corps) };
 }
 
 async function envoyer(resendKey, to, { subject, html }) {
@@ -397,7 +419,7 @@ export default async function handler(req, res) {
   const db = createClient(SUPABASE_URL, serviceKey);
 
   const body = req.body || {};
-  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : 'auto';
+  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : body.mode === 'carnet_debloque' ? 'carnet_debloque' : 'auto';
 
   try {
     // ------------------------------------------------------------ mode auto
@@ -426,7 +448,7 @@ export default async function handler(req, res) {
     if (ids.length === 0) return res.status(400).json({ error: 'ids requis (liste explicite, non vide)' });
     const dryRun = body.dry_run === true || body.dry_run === 1 || body.dry_run === '1';
 
-    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
+    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
     // Lien de paiement Stripe du mois dû, fourni par l'orga (mode 'impaye').
     const lienPaiement = String(body.lien_paiement || '').trim();
     if (mode === 'impaye' && !/^https:\/\//.test(lienPaiement)) return res.status(400).json({ error: 'lien_paiement requis (https://…)' });
@@ -434,7 +456,7 @@ export default async function handler(req, res) {
     if (error) return res.status(500).json({ error: error.message });
 
     const resultats = [];
-    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai') {
+    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque') {
       // Un mail par parent : regroupe les fiches par email (fratrie)
       const parEmail = new Map();
       for (const r of rows) {
@@ -451,7 +473,8 @@ export default async function handler(req, res) {
           : mode === 'carnet' ? mailCarnet(grp) : mode === 'essai' ? mailEssai(grp)
           : mode === 'pascours' ? mailPasCours(grp)
           : mode === 'impaye' ? mailImpaye(grp, lienPaiement)
-          : mode === 'apres_essai' ? mailApresEssai(grp) : mailOuverture(grp);
+          : mode === 'apres_essai' ? mailApresEssai(grp)
+          : mode === 'carnet_debloque' ? mailCarnetDebloque(grp) : mailOuverture(grp);
         const ids = grp.map(r => r.id), enfants = grp.map(r => r.co1_prenom);
         if (!emailValide(to)) { resultats.push({ ids, skipped: 'email invalide' }); continue; }
         if (dryRun) { resultats.push({ ids, to, enfants, subject: m.subject, dry_run: true }); continue; }
