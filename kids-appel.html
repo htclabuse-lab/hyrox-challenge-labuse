@@ -114,10 +114,16 @@
   var LISTE = null;
   var GROUPES = { petits: { label: 'Groupe 1', heure: '8h45 - 9h30' }, grands: { label: 'Groupe 2', heure: '9h30 - 10h30' } };
 
+  // Samedis sans cours : même liste que SANS_COURS dans lib/kids.js.
+  var SANS_COURS = ['2026-12-26', '2027-01-02'];
   function samedis(n) {
     var out = [], d = new Date(); d.setHours(12,0,0,0);
     while (d.getDay() !== 6) d.setDate(d.getDate() + 1);
-    for (var i = 0; i < n; i++) { out.push(d.toISOString().slice(0,10)); d.setDate(d.getDate() + 7); }
+    while (out.length < n) {
+      var j = d.toISOString().slice(0,10);
+      if (SANS_COURS.indexOf(j) === -1) out.push(j);
+      d.setDate(d.getDate() + 7);
+    }
     return out;
   }
   function jolie(d) {

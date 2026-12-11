@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import {
-  SUPABASE_URL, CATEGORIE_INSCRIPTION, FORMULE_CARNET, PLACES_PAR_GROUPE, GROUPES,
+  SUPABASE_URL, CATEGORIE_INSCRIPTION, FORMULE_CARNET, PLACES_PAR_GROUPE, GROUPES, SANS_COURS,
   emailValide, groupeParAge,
 } from '../lib/kids.js';
 
@@ -47,8 +47,11 @@ function prochainsSamedis() {
   const d = new Date();
   d.setUTCHours(12, 0, 0, 0);
   while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
-  for (let i = 0; i < NB_SAMEDIS; i++) {
-    out.push(iso(d));
+  // Les samedis sans cours sont sautés, pas simplement masqués : on en propose
+  // toujours NB_SAMEDIS, et `book` les refuse puisqu'ils ne sont plus dans la liste.
+  while (out.length < NB_SAMEDIS) {
+    const j = iso(d);
+    if (!SANS_COURS.includes(j)) out.push(j);
     d.setUTCDate(d.getUTCDate() + 7);
   }
   return out;
