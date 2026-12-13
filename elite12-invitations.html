@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>ELITE 12 — Invitations (admin)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0a; color: #fff; font-family: -apple-system, Arial, sans-serif; padding: 1rem; }
+    .wrap { max-width: 1000px; margin: 0 auto; }
+    h1 { color: #FFEE00; font-size: 22px; margin-bottom: 4px; }
+    .sub { color: #aaa; font-size: 13px; margin-bottom: 1rem; line-height: 1.5; }
+    .carte { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+    input { background: #0a0a0a; border: 1px solid #444; color: #fff; padding: 10px; border-radius: 8px; font-size: 14px; }
+    button { background: #FFEE00; color: #000; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 14px; }
+    button.rouge { background: #C0392B; color: #fff; }
+    button.gris { background: #333; color: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+    .stat { background: #0a0a0a; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+    .stat b { color: #FFEE00; font-size: 18px; display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #2a2a2a; padding: 7px 6px; text-align: left; vertical-align: top; }
+    th { color: #aaa; font-weight: 700; position: sticky; top: 0; background: #1a1a1a; }
+    .ko { color: #ff8a7a; }
+    .ok { color: #4ade80; }
+    .muted { color: #777; }
+    iframe { width: 100%; height: 900px; border: 0; border-radius: 10px; background: #000; }
+    #journal { white-space: pre-wrap; font-size: 12px; color: #ccc; max-height: 300px; overflow: auto; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏆 ELITE 12 · Mail d'invitation aux qualifiés</h1>
+  <div class="sub">1) Voir la liste et l'aperçu &nbsp;·&nbsp; 2) s'envoyer un test &nbsp;·&nbsp; 3) envoyer aux athlètes cochés. Rien ne part tant que tu n'as pas cliqué sur « Envoyer » et confirmé.</div>
+
+  <div class="carte">
+    <input id="mdp" type="password" placeholder="Mot de passe juges">
+    <button onclick="charger()">Voir la liste</button>
+  </div>
+
+  <div id="zone" style="display:none;">
+    <div class="carte">
+      <div class="stats" id="stats"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
+        <input id="email_test" type="email" placeholder="Ton adresse pour le test" style="min-width:240px;">
+        <button class="gris" onclick="envoyerTest()">M'envoyer le mail test (celui de la ligne en aperçu)</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="rouge" id="btn-envoi" onclick="envoyerCoches()">Envoyer aux athlètes cochés</button>
+        <span id="nb-coches" class="muted"></span>
+      </div>
+      <div id="journal"></div>
+    </div>
+
+    <div class="carte" style="max-height:520px;overflow:auto;">
+      <table>
+        <thead><tr><th><input type="checkbox" id="tout" onchange="toutCocher(this.checked)"></th><th>Athlète</th><th>Qualification(s)</th><th>Email trouvé</th><th></th></tr></thead>
+        <tbody id="lignes"></tbody>
+      </table>
+    </div>
+
+    <div class="carte">
+      <div class="sub" id="apercu-titre">Aperçu</div>
+      <iframe id="apercu"></iframe>
+    </div>
+  </div>
+</div>
+
+<script>
+  let liste = [];
+  let emailApercu = null;
+  const LABELS = { 'solo-rx-h':'Solo RX H','solo-rx-f':'Solo RX F','solo-scaled-h':'Solo Scaled H','solo-scaled-f':'Solo Scaled F','duo-rx-h':'Duo RX H','duo-rx-f':'Duo RX F','duo-rx-m':'Duo RX Mixte','duo-scaled-h':'Duo Scaled H','duo-scaled-f':'Duo Scaled F','duo-scaled-m':'Duo Scaled Mixte' };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+
+  async function api(body) {
+    const r = await fetch('/api/elite12-invitations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('mdp').value, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+    return j;
+  }
+
+  async function charger() {
+    try {
+      const j = await api({ mode: 'liste' });
+      liste = j.qualifies;
+      document.getElementById('zone').style.display = 'block';
+      document.getElementById('stats').innerHTML =
+        `<div class="stat"><b>${j.total}</b>qualifiés</div><div class="stat"><b>${j.avec_email}</b>avec email</div>` +
+        `<div class="stat"><b class="ko">${j.total - j.avec_email}</b>sans email</div><div class="stat"><b>${j.deja_inscrits}</b>déjà inscrits</div>`;
+      document.getElementById('lignes').innerHTML = liste.map((p, i) => {
+        const peut = p.email && !p.deja_inscrit;
+        const quals = p.quals.map(q => `${LABELS[q.categorie] || q.categorie} · ${q.rang}e · ${esc(q.temps)} (${esc(q.edition)})`).join('<br>');
+        return `<tr>
+          <td>${peut ? `<input type="checkbox" class="coche" data-i="${i}" checked onchange="majCompte()">` : ''}</td>
+          <td><b>${esc(p.membre)}</b>${p.deja_inscrit ? '<br><span class="ok">✅ déjà inscrit</span>' : ''}</td>
+          <td>${quals}</td>
+          <td>${p.email ? esc(p.email) : '<span class="ko">aucun email trouvé</span>'}</td>
+          <td>${p.email ? `<button class="gris" onclick="apercu(${i})">Aperçu</button>` : ''}</td>
+        </tr>`;
+      }).join('');
+      majCompte();
+      const premier = liste.findIndex(p => p.email);
+      if (premier >= 0) apercu(premier);
+    } catch (e) { alert(e.message); }
+  }
+
+  async function apercu(i) {
+    const p = liste[i];
+    try {
+      const j = await api({ mode: 'apercu', email: p.email });
+      emailApercu = p.email;
+      document.getElementById('apercu-titre').innerHTML = `Aperçu du mail de <b>${esc(j.pour)}</b> (${esc(j.email)}) · Objet : <b>${esc(j.subject)}</b>`;
+      document.getElementById('apercu').srcdoc = j.html;
+    } catch (e) { alert(e.message); }
+  }
+
+  function coches() { return [...document.querySelectorAll('.coche:checked')].map(c => liste[c.dataset.i].email); }
+  function majCompte() { document.getElementById('nb-coches').textContent = coches().length + ' athlète(s) coché(s)'; }
+  function toutCocher(v) { document.querySelectorAll('.coche').forEach(c => c.checked = v); majCompte(); }
+  function journal(t) { const j = document.getElementById('journal'); j.textContent += t + '\n'; j.scrollTop = j.scrollHeight; }
+
+  async function envoyerTest() {
+    const dest = document.getElementById('email_test').value.trim();
+    if (!emailApercu) return alert("Ouvre d'abord un aperçu.");
+    if (!dest) return alert('Mets ton adresse de test.');
+    try {
+      const j = await api({ mode: 'test', email: emailApercu, email_test: dest });
+      journal(`🧪 Test envoyé à ${j.envoye_a} (mail de ${j.mail_de})`);
+    } catch (e) { alert(e.message); }
+  }
+
+  async function envoyerCoches() {
+    const emails = coches();
+    if (!emails.length) return alert('Aucun athlète coché.');
+    if (!confirm(`Envoyer le mail d'invitation ELITE 12 à ${emails.length} athlète(s) ? C'est un envoi réel.`)) return;
+    const btn = document.getElementById('btn-envoi');
+    btn.disabled = true;
+    let total = 0;
+    for (let i = 0; i < emails.length; i += 10) {
+      const paquet = emails.slice(i, i + 10);
+      try {
+        const j = await api({ mode: 'envoi', confirmer: 'ENVOYER', emails: paquet });
+        total += j.envoyes;
+        j.resultats.forEach(r => journal(`${r.statut === 'envoyé' ? '✅' : '⚠️'} ${r.membre || ''} ${r.email} : ${r.statut}`));
+      } catch (e) { journal('❌ Paquet ' + (i / 10 + 1) + ' : ' + e.message); }
+    }
+    journal(`— Terminé : ${total} mail(s) envoyé(s).`);
+    btn.disabled = false;
+  }
+</script>
+</body>
+</html>

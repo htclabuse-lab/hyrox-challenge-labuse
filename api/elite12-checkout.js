@@ -115,11 +115,12 @@ function versPage(trouve, categorieVoulue) {
 async function preRemplissage(db, q, res) {
   let email;
   if (q.k) {
-    const id = lireLienPerso(q.k);
-    if (!id) return res.status(404).json({ error: 'Lien invalide.' });
-    const { data: r } = await db.from('Inscriptions').select('email').eq('id', id).single();
-    if (!r || !r.email) return res.status(404).json({ error: 'Lien invalide.' });
-    email = String(r.email).trim().toLowerCase();
+    const lien = lireLienPerso(q.k);
+    if (!lien) return res.status(404).json({ error: 'Lien invalide.' });
+    const { data: r } = await db.from('Inscriptions').select('email,co1_email').eq('id', lien.id).single();
+    const e = r && (lien.equipier ? r.co1_email : r.email);
+    if (!e) return res.status(404).json({ error: 'Lien invalide.' });
+    email = String(e).trim().toLowerCase();
   } else {
     email = nettoie(q.email, 120).toLowerCase();
   }
