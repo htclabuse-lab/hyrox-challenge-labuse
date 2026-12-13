@@ -4,124 +4,135 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ELITE 12 — Inscription Grande Finale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* Direction artistique (13/12/2026) : noir, une seule couleur d'accent (jaune, boutons
+       et compte à rebours), rouge uniquement pour la date limite, pas de dégradé, pas d'emoji. */
+    :root { --fond: #0D0D0D; --carte: #181818; --bord: #2A2A2A; --texte: #F2F2F2; --texte2: #8C8C8C; --jaune: #FFE500; --rouge: #E5484D; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0a0a0a; color: #fff; font-family: sans-serif; padding: 1rem; min-height: 100vh; }
+    body { background: var(--fond); color: var(--texte); font-family: 'Inter', -apple-system, Arial, sans-serif; padding: 1rem; min-height: 100vh; font-size: 15px; }
     .wrap { max-width: 640px; margin: 0 auto; }
-    .hero { background: linear-gradient(135deg, #C0392B, #FFEE00); padding: 1.6rem 1rem; border-radius: 14px; margin-bottom: 1rem; text-align: center; color: #0a0a0a; }
-    .hero h1 { font-size: 40px; font-weight: 900; letter-spacing: 3px; line-height: 1; }
-    .hero .sub { font-size: 14px; font-weight: 800; margin-top: 6px; letter-spacing: 1px; }
-    .hero .date { background: #0a0a0a; color: #FFEE00; display: inline-block; padding: 10px 20px; border-radius: 10px; font-weight: 900; margin-top: 14px; font-size: 26px; letter-spacing: 0.5px; }
-    .info { background: #1a1a1a; border-radius: 12px; padding: 1rem; border-left: 4px solid #C0392B; margin-bottom: 0.75rem; }
-    .info h3 { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; }
-    .info p { font-size: 14px; line-height: 1.6; }
-    .info strong { color: #FFEE00; }
-    .tenue { border-left-color: #4ade80; }
-    .tenue-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .tenue-photos img { width: 100%; border-radius: 8px; display: block; aspect-ratio: 1; object-fit: cover; }
-    .guide { margin-top: 10px; }
-    .guide summary { cursor: pointer; color: #FFEE00; font-weight: 800; font-size: 14px; }
-    .guide h4 { font-size: 12px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 6px; }
+    .titre { font-family: 'Anton', Impact, 'Arial Narrow', sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.5px; }
+    strong { color: var(--texte); font-weight: 700; }
+
+    .hero { padding: 2.4rem 0 1.6rem; text-align: center; border-bottom: 1px solid var(--bord); margin-bottom: 1.2rem; }
+    .hero h1 { font-size: 88px; line-height: 0.95; color: var(--texte); }
+    .hero .sub { font-size: 12px; font-weight: 600; color: var(--texte2); letter-spacing: 3px; text-transform: uppercase; margin-top: 10px; }
+    .hero .date { font-size: 34px; margin-top: 18px; color: var(--texte); }
+    .limite { margin-top: 22px; }
+    .limite .jours { font-size: 30px; color: var(--texte); }
+    .limite .jusqua { font-size: 15px; font-weight: 600; color: var(--rouge); margin-top: 4px; }
+    .decompte { display: flex; justify-content: center; gap: 22px; margin: 16px auto 0; padding-bottom: 12px; border-bottom: 2px solid var(--jaune); width: fit-content; }
+    .decompte .n { font-family: 'Anton', Impact, sans-serif; font-size: 44px; line-height: 1; color: var(--texte); }
+    .decompte .u { font-size: 11px; font-weight: 600; color: var(--texte2); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; }
+
+    .info, .retrouver, .bravo, .form-card, .contact, .success, .warn { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 1.2rem; margin-bottom: 0.75rem; }
+    .info h3 { font-size: 22px; margin-bottom: 8px; }
+    .info p { font-size: 15px; line-height: 1.6; color: #cfcfcf; }
+    .info p + p { margin-top: 8px; }
+    .note { border-top: 1px solid var(--bord); margin-top: 12px; padding-top: 12px; }
+
+    .guide summary { cursor: pointer; color: var(--texte); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
     .guide table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .guide th, .guide td { border: 1px solid #333; padding: 5px 4px; text-align: center; }
-    .guide th { background: #0a0a0a; color: #FFEE00; }
-    .guide td:first-child { text-align: left; color: #ccc; }
-    .piece { margin-bottom: 1rem; }
-    .piece-titre { font-size: 12px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
-    .modeles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .modele { border: 2px solid #333; border-radius: 10px; overflow: hidden; cursor: pointer; background: #0a0a0a; }
-    .modele:has(input:checked) { border-color: #FFEE00; }
+    .guide th, .guide td { border: 1px solid var(--bord); padding: 6px 4px; text-align: center; }
+    .guide th { background: var(--fond); color: var(--texte); font-weight: 700; }
+    .guide td:first-child { text-align: left; color: var(--texte2); }
+
+    .piece { margin-bottom: 1.2rem; }
+    .piece-titre { font-size: 12px; color: var(--texte2); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; margin-bottom: 8px; }
+    .modeles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .modele { border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--fond); }
+    .modele:has(input:checked) { border-color: var(--texte); box-shadow: 0 0 0 1px var(--texte); }
     .modele input { display: none; }
-    .modele img, .modele .sans-photo { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+    .modele img, .modele .sans-photo { width: 100%; aspect-ratio: 1; display: block; }
     .modele img { object-fit: contain; background: #fff; }
-    .modele .sans-photo { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #1a1a1a; }
-    .modele .nom-modele { font-size: 12px; font-weight: 800; padding: 6px 8px; line-height: 1.3; }
-    .sur-mesure { background: #2a0a0a; border: 2px solid #C0392B; border-radius: 10px; padding: 12px; font-size: 13px; color: #ffd0c8; line-height: 1.55; margin-bottom: 8px; }
-    .sur-mesure strong { color: #fff; }
-    .cartes-titre { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 1.5px; margin: 1.2rem 0 8px; }
+    .modele .sans-photo { background: var(--carte); }
+    .modele .nom-modele { font-size: 13px; font-weight: 600; padding: 8px 10px; line-height: 1.3; }
+
+    .cartes-titre { font-size: 12px; color: var(--texte2); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; margin: 1.2rem 0 8px; }
     .cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
-    .carte { background: #1a1a1a; border: 2px solid #333; border-radius: 12px; padding: 12px; cursor: pointer; text-align: left; color: #fff; font-family: inherit; }
-    .carte:hover { border-color: #888; }
-    .carte.choisie { border-color: #FFEE00; background: #1a1a0a; }
-    .carte .type { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #C0392B; text-transform: uppercase; }
-    .carte .nom { font-size: 15px; font-weight: 900; margin: 4px 0 8px; }
-    .carte .prix { font-size: 24px; font-weight: 900; color: #FFEE00; }
-    .carte .detail { font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4; }
-    .form-card { background: #1a1a1a; border-radius: 14px; padding: 1.5rem; border: 1px solid #333; }
-    .form-card h2 { font-size: 18px; color: #FFEE00; margin-bottom: 6px; }
-    .form-card .form-sub { font-size: 12px; color: #888; margin-bottom: 1rem; }
+    .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px; cursor: pointer; text-align: left; color: var(--texte); font-family: inherit; }
+    .carte.choisie { border-color: var(--texte); box-shadow: 0 0 0 1px var(--texte); }
+    .carte .type { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--texte2); text-transform: uppercase; }
+    .carte .nom { font-size: 16px; font-weight: 700; margin: 4px 0 8px; }
+    .carte .prix { font-family: 'Anton', Impact, sans-serif; font-size: 30px; line-height: 1; }
+    .carte .detail { font-size: 12px; color: var(--texte2); margin-top: 6px; line-height: 1.4; }
+
+    .form-card h2 { font-size: 24px; margin-bottom: 4px; }
+    .form-card .form-sub { font-size: 13px; color: var(--texte2); margin-bottom: 1rem; }
     .field { margin-bottom: 1rem; }
-    .field label { display: block; font-size: 12px; color: #aaa; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .field input, .field select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #0a0a0a; color: #fff; font-size: 15px; }
-    .field input:focus, .field select:focus { border-color: #FFEE00; outline: none; }
+    .field label { display: block; font-size: 12px; color: var(--texte2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    .field input, .field select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--bord); background: var(--fond); color: var(--texte); font-size: 15px; font-family: inherit; }
+    .field input:focus, .field select:focus { border-color: var(--texte); outline: none; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .section-divider { font-size: 12px; color: #FFEE00; text-transform: uppercase; letter-spacing: 1px; margin: 1rem 0 0.6rem; padding-top: 1rem; border-top: 1px solid #2a2a2a; font-weight: 700; }
-    .checkboxes label { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 13px; line-height: 1.5; }
-    .checkboxes label:has(input:checked) { border-color: #FFEE00; background: #1a1a0a; }
-    .checkboxes input { width: 20px; height: 20px; accent-color: #FFEE00; margin-top: 1px; flex-shrink: 0; }
-    .recap { background: #0a0a0a; border: 1px solid #333; border-radius: 10px; padding: 12px; margin-top: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
-    .recap .total { font-size: 24px; font-weight: 900; color: #FFEE00; white-space: nowrap; }
-    .btn-submit { width: 100%; padding: 16px; background: #FFEE00; color: #0a0a0a; border: none; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer; letter-spacing: 1px; margin-top: 1rem; }
-    .btn-submit:hover { background: #e6d800; }
-    .btn-submit:disabled { background: #444; color: #888; cursor: wait; }
-    .success { background: #0a3a0a; border: 2px solid #4caf50; border-radius: 14px; padding: 2rem; text-align: center; margin-bottom: 1rem; }
-    .success-icon { font-size: 64px; margin-bottom: 12px; }
-    .success h2 { color: #4caf50; font-size: 22px; margin-bottom: 10px; }
-    .success p { color: #ccc; font-size: 14px; line-height: 1.6; }
-    .warn { background: #2a1a00; border: 1px solid #FFA726; border-radius: 10px; padding: 12px; font-size: 13px; color: #ffd9a0; margin-bottom: 1rem; line-height: 1.5; }
-    .contact { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 1rem; margin-top: 1rem; text-align: center; font-size: 14px; color: #ddd; }
-    .contact a { color: #FFEE00; text-decoration: none; font-weight: 700; }
-    .error { color: #ff6b5b; font-size: 14px; font-weight: 700; margin-top: 10px; }
-    .manquant { border-color: #ff4d4d !important; box-shadow: 0 0 0 2px rgba(255,77,77,.45); border-radius: 8px; }
-    .retrouver { background: #1a1a0a; border: 2px solid #FFEE00; border-radius: 12px; padding: 1rem; margin: 1rem 0 0; }
-    .retrouver .r-titre { font-weight: 900; font-size: 15px; color: #FFEE00; }
-    .retrouver .r-sub { font-size: 13px; color: #ccc; margin: 4px 0 10px; line-height: 1.5; }
+    .section-divider { font-family: 'Anton', Impact, sans-serif; text-transform: uppercase; font-size: 18px; color: var(--texte); margin: 1.2rem 0 0.8rem; padding-top: 1.2rem; border-top: 1px solid var(--bord); letter-spacing: 0.5px; }
+    .encadre { border: 1px solid var(--bord); background: var(--fond); border-radius: 10px; padding: 12px; font-size: 14px; color: #cfcfcf; line-height: 1.55; margin-bottom: 8px; }
+    .checkboxes label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--bord); border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 14px; line-height: 1.5; color: #cfcfcf; }
+    .checkboxes label:has(input:checked) { border-color: var(--texte); }
+    .checkboxes input { width: 20px; height: 20px; accent-color: var(--texte); margin-top: 1px; flex-shrink: 0; }
+    .recap { background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: 14px; margin-top: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; color: var(--texte2); }
+    .recap .total { font-family: 'Anton', Impact, sans-serif; font-size: 32px; line-height: 1; color: var(--texte); white-space: nowrap; }
+    .btn-submit { width: 100%; padding: 17px; background: var(--jaune); color: #0D0D0D; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: 0.5px; margin-top: 1rem; font-family: inherit; text-transform: uppercase; }
+    .btn-submit:hover { filter: brightness(0.92); }
+    .btn-submit:disabled { background: var(--bord); color: var(--texte2); cursor: wait; }
+    .success { text-align: center; padding: 2rem 1.2rem; }
+    .success h2 { font-size: 34px; margin-bottom: 10px; }
+    .success p { color: #cfcfcf; font-size: 15px; line-height: 1.6; }
+    .warn { font-size: 14px; color: #cfcfcf; line-height: 1.5; }
+    .contact { text-align: center; font-size: 14px; color: var(--texte2); margin-top: 1rem; }
+    .contact a { color: var(--texte); font-weight: 600; }
+    .error { color: var(--texte); font-size: 14px; font-weight: 600; margin-top: 10px; }
+    .manquant { border-color: var(--texte) !important; box-shadow: 0 0 0 2px var(--texte); border-radius: 8px; }
+    .retrouver h3 { font-size: 22px; }
+    .retrouver .r-sub { font-size: 14px; color: #cfcfcf; margin: 6px 0 12px; line-height: 1.55; }
     .retrouver .r-ligne { display: flex; gap: 8px; }
-    .retrouver input { flex: 1; min-width: 0; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #0a0a0a; color: #fff; font-size: 15px; }
-    .retrouver button { padding: 0 16px; background: #FFEE00; color: #0a0a0a; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; }
-    .retrouver button:disabled { background: #444; color: #888; }
-    .retrouver .r-msg { font-size: 13px; margin-top: 8px; color: #ffd9a0; line-height: 1.5; }
-    .bravo { background: linear-gradient(135deg, #C0392B, #FFEE00); color: #0a0a0a; border-radius: 12px; padding: 14px 16px; margin: 1rem 0 0; font-weight: 800; font-size: 15px; line-height: 1.5; text-align: center; }
-    @media (max-width: 380px) { .cartes { grid-template-columns: 1fr; } }
+    .retrouver input { flex: 1; min-width: 0; padding: 13px; border-radius: 8px; border: 1px solid var(--bord); background: var(--fond); color: var(--texte); font-size: 15px; font-family: inherit; }
+    .retrouver button { padding: 0 18px; background: var(--jaune); color: #0D0D0D; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .retrouver button:disabled { background: var(--bord); color: var(--texte2); }
+    .retrouver .r-msg { font-size: 14px; margin-top: 10px; color: var(--texte); line-height: 1.5; }
+    .bravo { text-align: center; }
+    .bravo .b-titre { font-size: 30px; line-height: 1.1; }
+    .bravo .b-txt { font-size: 14px; color: #cfcfcf; margin-top: 8px; line-height: 1.6; }
+    @media (max-width: 400px) { .cartes { grid-template-columns: 1fr; } .hero h1 { font-size: 68px; } .decompte { gap: 14px; } .decompte .n { font-size: 36px; } }
   </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
-    <h1>ELITE 12</h1>
-    <div class="sub">LA GRANDE FINALE · HYROX CHALLENGE LA BUSE</div>
-    <div class="date">Dimanche 7 mars 2027</div>
-    <div style="margin:14px auto 0;background:#0a0a0a;color:#fff;border-radius:10px;padding:12px 14px;max-width:460px;">
-      <div style="font-size:26px;font-weight:900;color:#FFEE00;letter-spacing:1px;">⏳ TU AS 7 JOURS</div>
-      <div style="font-size:17px;font-weight:800;margin-top:4px;">pour t'inscrire : jusqu'au dimanche 20 décembre, 23h59</div>
-      <div id="decompte" style="display:flex;justify-content:center;gap:8px;margin-top:10px;"></div>
+    <h1 class="titre">ELITE 12</h1>
+    <div class="sub">La Grande Finale · Hyrox Challenge La Buse</div>
+    <div class="date titre">Dimanche 7 mars 2027</div>
+    <div class="limite">
+      <div class="jours titre">Tu as 7 jours pour t'inscrire</div>
+      <div class="jusqua">Jusqu'au dimanche 20 décembre, 23h59</div>
+      <div class="decompte" id="decompte"></div>
     </div>
   </div>
 
   <div id="msg-annule" class="warn" style="display:none;">Le paiement a été annulé : <strong>l'inscription n'est pas validée</strong>. Tu peux recommencer ci-dessous quand tu veux.</div>
 
   <div id="success-block" class="success" style="display:none;">
-    <div class="success-icon">🔥</div>
-    <h2>Inscription confirmée !</h2>
+    <h2 class="titre">Inscription confirmée</h2>
     <p>Bienvenue dans la Grande Finale ELITE 12.<br>Tu vas recevoir un mail de confirmation. L'horaire de départ sera communiqué plus tard par mail.</p>
   </div>
 
   <div id="form-block">
     <div class="info">
-      <h3>🏆 Le principe</h3>
+      <h3 class="titre">Le principe</h3>
       <p>Les <strong>12 meilleurs chronos de chaque catégorie</strong> sur les Hyrox Challenge La Buse se retrouvent pour la Grande Finale.</p>
     </div>
-    <div class="info tenue">
-      <h3>👕 Tenue complète obligatoire</h3>
-      <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>personnalisée et commandée sur mesure</strong>. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
+    <div class="info">
+      <h3 class="titre">Tenue complète obligatoire</h3>
+      <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>d'une valeur de plus de 70 €</strong> (prix public DromFit), personnalisée et commandée sur mesure. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
       <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>.</p>
-      <p style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:8px 10px;color:#ffd0c8;margin-top:8px;">🚫 <strong style="color:#fff;">La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles (sous chaque modèle) avant de choisir.</p>
+      <p class="note"><strong>La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles (sous chaque modèle) avant de choisir.</p>
     </div>
 
     <div class="retrouver" id="bloc-retrouver">
-      <div class="r-titre">🔒 Réservé aux qualifiés ELITE 12</div>
-      <div style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:10px 12px;color:#ffd0c8;font-size:13px;line-height:1.5;margin:8px 0;">⏳ <strong style="color:#fff;">Tu as 7 jours pour t'inscrire, jusqu'au dimanche 20 décembre à 23h59.</strong><br>Passé ce délai, <strong style="color:#fff;">ta place est perdue</strong> : elle sera proposée à l'athlète suivant au classement.</div>
-      <div class="r-sub">Tape l'email utilisé pour ton inscription au Hyrox Challenge La Buse : on vérifie ta qualification et on remplit tout pour toi.</div>
+      <h3 class="titre">Réservé aux qualifiés</h3>
+      <div class="r-sub">Passé le délai, <strong>ta place est perdue</strong> : elle sera proposée à l'athlète suivant au classement.<br>Tape l'email utilisé pour ton inscription au Hyrox Challenge La Buse : on vérifie ta qualification et on remplit tout pour toi.</div>
       <div class="r-ligne">
         <input id="email_retrouver" type="email" placeholder="ton.email@exemple.com" autocomplete="email" onkeydown="if(event.key==='Enter')retrouver()">
         <button id="btn-retrouver" onclick="retrouver()">Retrouver</button>
@@ -134,9 +145,8 @@
     <div class="cartes-titre">1. Ta catégorie</div>
     <div class="cartes" id="cartes"></div>
     </div>
-
     <div class="form-card" id="form-card" style="display:none;">
-      <h2 id="form-titre">2. Tes infos</h2>
+      <h2 class="titre" id="form-titre">2. Tes infos</h2>
       <div class="form-sub">Tous les champs sont obligatoires.</div>
 
       <div class="section-divider" id="titre-a1">Athlète</div>
@@ -182,7 +192,7 @@
       <div class="field"><label>Téléphone</label><input id="urg_tel" type="tel"></div>
 
       <div class="section-divider">Conditions</div>
-      <div class="sur-mesure">⚠️ <strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (sous chaque modèle). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
+      <div class="encadre"><strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (sous chaque modèle). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
       <div class="checkboxes">
         <label><input type="checkbox" id="tenue_sur_mesure"> <span id="txt-tenue">J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.</span></label>
         <label><input type="checkbox" id="sante"> <span id="txt-sante">J'atteste être en bonne santé et apte à la pratique sportive intensive.</span></label>
@@ -195,7 +205,7 @@
     </div>
   </div>
 
-  <div class="contact">Une question ? ✉️ <a href="mailto:htclabuse@gmail.com">htclabuse@gmail.com</a></div>
+  <div class="contact">Une question ? <a href="mailto:htclabuse@gmail.com">htclabuse@gmail.com</a></div>
 </div>
 
 <script>
@@ -217,14 +227,14 @@
   function majDecompte() {
     const el = document.getElementById('decompte');
     let s = Math.max(0, Math.floor((FIN - Date.now()) / 1000));
-    if (s === 0) { el.innerHTML = '<div style="font-size:16px;font-weight:900;color:#ff8a7a;">Inscriptions fermées</div>'; return; }
+    if (s === 0) { el.innerHTML = '<div class="u" style="font-size:14px;color:var(--texte);">Inscriptions fermées</div>'; return; }
     const parts = [[Math.floor(s / 86400), 'jours'], [Math.floor(s % 86400 / 3600), 'heures'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 'sec']];
-    el.innerHTML = parts.map(([v, u]) => `<div style="background:#FFEE00;color:#0a0a0a;border-radius:8px;padding:6px 0;width:64px;"><div style="font-size:24px;font-weight:900;line-height:1;">${String(v).padStart(2, '0')}</div><div style="font-size:11px;font-weight:800;text-transform:uppercase;">${u}</div></div>`).join('');
+    el.innerHTML = parts.map(([v, u]) => `<div><div class="n">${String(v).padStart(2, '0')}</div><div class="u">${u}</div></div>`).join('');
   }
   majDecompte(); setInterval(majDecompte, 1000);
   // Mode test (?demo=1) : faux qualifié, aucune inscription enregistrée, aucun paiement lancé.
   const DEMO = params.get('demo') === '1';
-  if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div style="position:sticky;top:0;z-index:99;background:#FFEE00;color:#000;text-align:center;font-weight:900;padding:8px;font-size:13px;">🧪 MODE TEST : tape n\'importe quel email. Rien n\'est enregistré, aucun paiement.</div>');
+  if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div style="position:sticky;top:0;z-index:99;background:#FFE500;color:#0D0D0D;text-align:center;font-weight:700;padding:8px;font-size:13px;">MODE TEST : tape n\'importe quel email. Rien n\'est enregistré, aucun paiement.</div>');
   const DEMO_DATA = email => ({ categorie: 'duo-rx-m', qualifications: [{ categorie: 'duo-rx-m', rang: 4, temps: '01:03:26', edition: 'HC #3' }],
     a1: { prenom: 'Test', nom: 'ATHLÈTE', email, tel: '0692000000', dob: '1990-01-01', coupe: '' },
     a2: { prenom: 'Équipier', nom: 'TEST', email: 'equipier@exemple.fr', tel: '', dob: '1990-01-01', coupe: '' } });
@@ -239,7 +249,7 @@
       <div class="type">${duo ? 'Duo' : 'Solo'}</div>
       <div class="nom">${label.replace(/^(Solo|Duo) /, '')}</div>
       <div class="prix">${duo ? PRIX * 2 : PRIX} €</div>
-      <div class="detail">${duo ? `${PRIX} € par athlète<br>2 tenues obligatoires incluses` : 'Tenue obligatoire incluse'}</div>
+      <div class="detail">${duo ? `${PRIX} € par athlète<br>2 tenues incluses (plus de 70 € chacune)` : 'Tenue incluse (plus de 70 €)'}</div>
     </button>`).join('');
 
   // Qualifié dans plusieurs catégories : changer de carte recharge l'équipier de cette catégorie.
@@ -283,7 +293,7 @@
     const b = document.getElementById('bravo');
     const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
-    b.innerHTML = `🔥 Bravo ${prenom}, tu fais partie de l'ELITE 12 !<br><span style="font-weight:600;font-size:13px;">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>⏳ Tu as jusqu'au dimanche 20 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</span>`;
+    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Tu as jusqu'au dimanche 20 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
     document.getElementById('bloc-retrouver').style.display = 'none';
     (d.categorie ? document.getElementById('form-card') : document.getElementById('cartes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -328,13 +338,13 @@
     bloc.innerHTML = ['haut', 'short'].map(piece => {
       const modeles = t[piece];
       const cartes = modeles.map((m, i) => `<label class="modele"><input type="radio" name="${p}_${piece}" value="${m.id}" ${modeles.length === 1 ? 'checked' : ''} onchange="majTaillesPiece('${p}','${piece}')">
-          ${m.img ? `<img src="${m.img}" alt="${m.label}">` : `<div class="sans-photo">${piece === 'haut' ? '👕' : '🩳'}</div>`}
+          ${m.img ? `<img src="${m.img}" alt="${m.label}">` : '<div class="sans-photo"></div>'}
           ${m.img2 ? `<img src="${m.img2}" alt="${m.label} (dos)">` : ''}
           <div class="nom-modele">${m.label}</div></label>`).join('');
       return `<div class="piece" id="${p}_${piece}_bloc">
         <div class="piece-titre">${piece === 'haut' ? 'Haut' : 'Short'}${modeles.length > 1 ? ' : choisis ton modèle' : ''}</div>
         <div class="modeles">${cartes}</div>
-        <details class="guide" style="margin:0 0 10px;"><summary>📏 Guide des tailles ${piece === 'haut' ? 'du haut' : 'du short'}</summary><div style="margin-top:8px;">${GUIDE[val(p + '_coupe')][piece]}</div><p style="font-size:12px;color:#888;margin-top:6px;">Source : guide des tailles DromFit. Mesure-toi avant de choisir.</p></details>
+        <details class="guide" style="margin:0 0 10px;"><summary>Guide des tailles ${piece === 'haut' ? 'du haut' : 'du short'}</summary><div style="margin-top:8px;">${GUIDE[val(p + '_coupe')][piece]}</div><p style="font-size:12px;color:var(--texte2);margin-top:6px;">Source : guide des tailles DromFit. Mesure-toi avant de choisir.</p></details>
         <div class="field"><label>Taille du ${piece === 'haut' ? 'haut' : 'short'}</label><select id="${p}_${piece}_taille"><option value="">—</option></select></div>
       </div>`;
     }).join('');
@@ -381,7 +391,7 @@
     }
 
     if (DEMO) {
-      document.getElementById('err').innerHTML = '<span style="color:#4ade80;">✅ Mode test : tout est bon ! En vrai, l\'athlète serait maintenant envoyé sur la page de paiement Stripe (' + document.getElementById('recap-total').textContent + ').</span>';
+      document.getElementById('err').innerHTML = '<span style="color:var(--texte);">Mode test : tout est bon ! En vrai, l\'athlète serait maintenant envoyé sur la page de paiement Stripe (' + document.getElementById('recap-total').textContent + ').</span>';
       return;
     }
     const btn = document.getElementById('btn');
