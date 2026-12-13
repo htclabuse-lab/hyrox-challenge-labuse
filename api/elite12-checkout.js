@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue } from '../lib/elite12.js';
+import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE } from '../lib/elite12.js';
 import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -20,7 +20,7 @@ import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
 
 // Passer à false pour fermer les inscriptions.
 // Priorité aux qualifiés jusqu'au dimanche 20/12/2026 23h59 (heure de La Réunion), puis fermeture automatique.
-const DATE_LIMITE = new Date('2026-12-20T23:59:59+04:00');
+// DATE_LIMITE vient de lib/elite12.js (même date que le décompte de la page).
 const INSCRIPTIONS_OUVERTES = () => Date.now() <= DATE_LIMITE.getTime();
 
 function nettoie(s, max = 80) { return String(s || '').trim().slice(0, max); }

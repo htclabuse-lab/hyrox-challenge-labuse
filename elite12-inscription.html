@@ -94,6 +94,7 @@
     <div style="margin:14px auto 0;background:#0a0a0a;color:#fff;border-radius:10px;padding:12px 14px;max-width:460px;">
       <div style="font-size:26px;font-weight:900;color:#FFEE00;letter-spacing:1px;">⏳ TU AS 7 JOURS</div>
       <div style="font-size:17px;font-weight:800;margin-top:4px;">pour t'inscrire : jusqu'au dimanche 20 décembre, 23h59</div>
+      <div id="decompte" style="display:flex;justify-content:center;gap:8px;margin-top:10px;"></div>
     </div>
   </div>
 
@@ -233,6 +234,16 @@
   let choix = null;
 
   const params = new URLSearchParams(location.search);
+  // Compte à rebours jusqu'à la date limite (même date que DATE_LIMITE dans api/elite12-checkout.js).
+  const FIN = new Date('2026-12-20T23:59:59+04:00').getTime();
+  function majDecompte() {
+    const el = document.getElementById('decompte');
+    let s = Math.max(0, Math.floor((FIN - Date.now()) / 1000));
+    if (s === 0) { el.innerHTML = '<div style="font-size:16px;font-weight:900;color:#ff8a7a;">Inscriptions fermées</div>'; return; }
+    const parts = [[Math.floor(s / 86400), 'jours'], [Math.floor(s % 86400 / 3600), 'heures'], [Math.floor(s % 3600 / 60), 'min'], [s % 60, 'sec']];
+    el.innerHTML = parts.map(([v, u]) => `<div style="background:#FFEE00;color:#0a0a0a;border-radius:8px;padding:6px 0;width:64px;"><div style="font-size:24px;font-weight:900;line-height:1;">${String(v).padStart(2, '0')}</div><div style="font-size:11px;font-weight:800;text-transform:uppercase;">${u}</div></div>`).join('');
+  }
+  majDecompte(); setInterval(majDecompte, 1000);
   // Mode test (?demo=1) : faux qualifié, aucune inscription enregistrée, aucun paiement lancé.
   const DEMO = params.get('demo') === '1';
   if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div style="position:sticky;top:0;z-index:99;background:#FFEE00;color:#000;text-align:center;font-weight:900;padding:8px;font-size:13px;">🧪 MODE TEST : tape n\'importe quel email. Rien n\'est enregistré, aucun paiement.</div>');
