@@ -115,29 +115,7 @@
       <h3>👕 Tenue complète obligatoire</h3>
       <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>personnalisée et commandée sur mesure</strong>. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
       <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>.</p>
-      <p style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:8px 10px;color:#ffd0c8;margin-top:8px;">🚫 <strong style="color:#fff;">La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles ci-dessous avant de choisir.</p>
-      <details class="guide" id="guide">
-        <summary>📏 Guide des tailles DromFit (le même pour tous les modèles)</summary>
-        <h4>Femme · hauts</h4>
-        <table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr>
-          <tr><td>Tour de poitrine (cm)</td><td>77-82</td><td>83-88</td><td>89-94</td><td>95-100</td><td>101-105</td></tr>
-          <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr>
-          <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>112-117</td></tr></table>
-        <h4>Femme · shorts</h4>
-        <table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr>
-          <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr>
-          <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>113-117</td></tr></table>
-        <h4>Homme · hauts</h4>
-        <table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
-          <tr><td>Tour de poitrine (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr>
-          <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr>
-          <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>
-        <h4>Homme · shorts</h4>
-        <table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
-          <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr>
-          <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>
-        <p style="font-size:12px;color:#888;margin-top:8px;">Source : <a href="https://dromfit.co/products/short-hybrid-black" target="_blank" rel="noopener" style="color:#FFEE00;">guide des tailles DromFit</a>. Mesure-toi avant de choisir.</p>
-      </details>
+      <p style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:8px 10px;color:#ffd0c8;margin-top:8px;">🚫 <strong style="color:#fff;">La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles (sous chaque modèle) avant de choisir.</p>
     </div>
 
     <div class="retrouver" id="bloc-retrouver">
@@ -204,7 +182,7 @@
       <div class="field"><label>Téléphone</label><input id="urg_tel" type="tel"></div>
 
       <div class="section-divider">Conditions</div>
-      <div class="sur-mesure">⚠️ <strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (plus haut). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
+      <div class="sur-mesure">⚠️ <strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (sous chaque modèle). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
       <div class="checkboxes">
         <label><input type="checkbox" id="tenue_sur_mesure"> <span id="txt-tenue">J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.</span></label>
         <label><input type="checkbox" id="sante"> <span id="txt-sante">J'atteste être en bonne santé et apte à la pratique sportive intensive.</span></label>
@@ -356,11 +334,14 @@
       return `<div class="piece" id="${p}_${piece}_bloc">
         <div class="piece-titre">${piece === 'haut' ? 'Haut' : 'Short'}${modeles.length > 1 ? ' : choisis ton modèle' : ''}</div>
         <div class="modeles">${cartes}</div>
+        <details class="guide" style="margin:0 0 10px;"><summary>📏 Guide des tailles ${piece === 'haut' ? 'du haut' : 'du short'}</summary><div style="margin-top:8px;">${GUIDE[val(p + '_coupe')][piece]}</div><p style="font-size:12px;color:#888;margin-top:6px;">Source : guide des tailles DromFit. Mesure-toi avant de choisir.</p></details>
         <div class="field"><label>Taille du ${piece === 'haut' ? 'haut' : 'short'}</label><select id="${p}_${piece}_taille"><option value="">—</option></select></div>
       </div>`;
     }).join('');
     majTaillesPiece(p, 'haut'); majTaillesPiece(p, 'short');
   }
+  // Guide des tailles DromFit (le même pour tous les modèles d'une coupe), affiché sous chaque pièce.
+  const GUIDE = {"Femme": {"haut": "<table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr> <tr><td>Tour de poitrine (cm)</td><td>77-82</td><td>83-88</td><td>89-94</td><td>95-100</td><td>101-105</td></tr> <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr> <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>112-117</td></tr></table>", "short": "<table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr> <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr> <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>113-117</td></tr></table>"}, "Homme": {"haut": "<table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr> <tr><td>Tour de poitrine (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr> <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr> <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>", "short": "<table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr> <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr> <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>"}};
   function modeleChoisi(p, piece) { return (document.querySelector(`input[name="${p}_${piece}"]:checked`) || {}).value || ''; }
   function majTaillesPiece(p, piece) {
     const t = TENUE && TENUE[val(p + '_coupe')];
