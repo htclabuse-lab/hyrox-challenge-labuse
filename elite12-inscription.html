@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE 12 — Inscription Grande Finale</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0a; color: #fff; font-family: sans-serif; padding: 1rem; min-height: 100vh; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .hero { background: linear-gradient(135deg, #C0392B, #FFEE00); padding: 1.6rem 1rem; border-radius: 14px; margin-bottom: 1rem; text-align: center; color: #0a0a0a; }
+    .hero h1 { font-size: 40px; font-weight: 900; letter-spacing: 3px; line-height: 1; }
+    .hero .sub { font-size: 14px; font-weight: 800; margin-top: 6px; letter-spacing: 1px; }
+    .hero .date { background: #0a0a0a; color: #FFEE00; display: inline-block; padding: 6px 14px; border-radius: 6px; font-weight: 800; margin-top: 12px; font-size: 14px; }
+    .info { background: #1a1a1a; border-radius: 12px; padding: 1rem; border-left: 4px solid #C0392B; margin-bottom: 0.75rem; }
+    .info h3 { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; }
+    .info p { font-size: 14px; line-height: 1.6; }
+    .info strong { color: #FFEE00; }
+    .tenue { border-left-color: #4ade80; }
+    .tenue-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .tenue-photos img { width: 100%; border-radius: 8px; display: block; aspect-ratio: 1; object-fit: cover; }
+    .guide { margin-top: 10px; }
+    .guide summary { cursor: pointer; color: #FFEE00; font-weight: 800; font-size: 14px; }
+    .guide h4 { font-size: 12px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 6px; }
+    .guide table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .guide th, .guide td { border: 1px solid #333; padding: 5px 4px; text-align: center; }
+    .guide th { background: #0a0a0a; color: #FFEE00; }
+    .guide td:first-child { text-align: left; color: #ccc; }
+    .piece { margin-bottom: 1rem; }
+    .piece-titre { font-size: 12px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .modeles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .modele { border: 2px solid #333; border-radius: 10px; overflow: hidden; cursor: pointer; background: #0a0a0a; }
+    .modele:has(input:checked) { border-color: #FFEE00; }
+    .modele input { display: none; }
+    .modele img, .modele .sans-photo { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+    .modele img { object-fit: contain; background: #fff; }
+    .modele .sans-photo { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #1a1a1a; }
+    .modele .nom-modele { font-size: 12px; font-weight: 800; padding: 6px 8px; line-height: 1.3; }
+    .sur-mesure { background: #2a0a0a; border: 2px solid #C0392B; border-radius: 10px; padding: 12px; font-size: 13px; color: #ffd0c8; line-height: 1.55; margin-bottom: 8px; }
+    .sur-mesure strong { color: #fff; }
+    .cartes-titre { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 1.5px; margin: 1.2rem 0 8px; }
+    .cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+    .carte { background: #1a1a1a; border: 2px solid #333; border-radius: 12px; padding: 12px; cursor: pointer; text-align: left; color: #fff; font-family: inherit; }
+    .carte:hover { border-color: #888; }
+    .carte.choisie { border-color: #FFEE00; background: #1a1a0a; }
+    .carte .type { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #C0392B; text-transform: uppercase; }
+    .carte .nom { font-size: 15px; font-weight: 900; margin: 4px 0 8px; }
+    .carte .prix { font-size: 24px; font-weight: 900; color: #FFEE00; }
+    .carte .detail { font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4; }
+    .form-card { background: #1a1a1a; border-radius: 14px; padding: 1.5rem; border: 1px solid #333; }
+    .form-card h2 { font-size: 18px; color: #FFEE00; margin-bottom: 6px; }
+    .form-card .form-sub { font-size: 12px; color: #888; margin-bottom: 1rem; }
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: 12px; color: #aaa; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .field input, .field select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #0a0a0a; color: #fff; font-size: 15px; }
+    .field input:focus, .field select:focus { border-color: #FFEE00; outline: none; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .section-divider { font-size: 12px; color: #FFEE00; text-transform: uppercase; letter-spacing: 1px; margin: 1rem 0 0.6rem; padding-top: 1rem; border-top: 1px solid #2a2a2a; font-weight: 700; }
+    .checkboxes label { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 13px; line-height: 1.5; }
+    .checkboxes label:has(input:checked) { border-color: #FFEE00; background: #1a1a0a; }
+    .checkboxes input { width: 20px; height: 20px; accent-color: #FFEE00; margin-top: 1px; flex-shrink: 0; }
+    .recap { background: #0a0a0a; border: 1px solid #333; border-radius: 10px; padding: 12px; margin-top: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+    .recap .total { font-size: 24px; font-weight: 900; color: #FFEE00; white-space: nowrap; }
+    .btn-submit { width: 100%; padding: 16px; background: #FFEE00; color: #0a0a0a; border: none; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer; letter-spacing: 1px; margin-top: 1rem; }
+    .btn-submit:hover { background: #e6d800; }
+    .btn-submit:disabled { background: #444; color: #888; cursor: wait; }
+    .success { background: #0a3a0a; border: 2px solid #4caf50; border-radius: 14px; padding: 2rem; text-align: center; margin-bottom: 1rem; }
+    .success-icon { font-size: 64px; margin-bottom: 12px; }
+    .success h2 { color: #4caf50; font-size: 22px; margin-bottom: 10px; }
+    .success p { color: #ccc; font-size: 14px; line-height: 1.6; }
+    .warn { background: #2a1a00; border: 1px solid #FFA726; border-radius: 10px; padding: 12px; font-size: 13px; color: #ffd9a0; margin-bottom: 1rem; line-height: 1.5; }
+    .contact { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 1rem; margin-top: 1rem; text-align: center; font-size: 14px; color: #ddd; }
+    .contact a { color: #FFEE00; text-decoration: none; font-weight: 700; }
+    .error { color: #ff6b5b; font-size: 14px; font-weight: 700; margin-top: 10px; }
+    .manquant { border-color: #ff4d4d !important; box-shadow: 0 0 0 2px rgba(255,77,77,.45); border-radius: 8px; }
+    .retrouver { background: #1a1a0a; border: 2px solid #FFEE00; border-radius: 12px; padding: 1rem; margin: 1rem 0 0; }
+    .retrouver .r-titre { font-weight: 900; font-size: 15px; color: #FFEE00; }
+    .retrouver .r-sub { font-size: 13px; color: #ccc; margin: 4px 0 10px; line-height: 1.5; }
+    .retrouver .r-ligne { display: flex; gap: 8px; }
+    .retrouver input { flex: 1; min-width: 0; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #0a0a0a; color: #fff; font-size: 15px; }
+    .retrouver button { padding: 0 16px; background: #FFEE00; color: #0a0a0a; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; }
+    .retrouver button:disabled { background: #444; color: #888; }
+    .retrouver .r-msg { font-size: 13px; margin-top: 8px; color: #ffd9a0; line-height: 1.5; }
+    .bravo { background: linear-gradient(135deg, #C0392B, #FFEE00); color: #0a0a0a; border-radius: 12px; padding: 14px 16px; margin: 1rem 0 0; font-weight: 800; font-size: 15px; line-height: 1.5; text-align: center; }
+    @media (max-width: 380px) { .cartes { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>ELITE 12</h1>
+    <div class="sub">LA GRANDE FINALE · HYROX CHALLENGE LA BUSE</div>
+    <div class="date">Dimanche 7 mars 2027</div>
+    <div style="margin-top:10px;font-weight:900;font-size:14px;">⏳ Tu as 7 jours : inscriptions jusqu'au dimanche 20 décembre, 23h59</div>
+  </div>
+
+  <div id="msg-annule" class="warn" style="display:none;">Le paiement a été annulé : <strong>l'inscription n'est pas validée</strong>. Tu peux recommencer ci-dessous quand tu veux.</div>
+
+  <div id="success-block" class="success" style="display:none;">
+    <div class="success-icon">🔥</div>
+    <h2>Inscription confirmée !</h2>
+    <p>Bienvenue dans la Grande Finale ELITE 12.<br>Tu vas recevoir un mail de confirmation. L'horaire de départ sera communiqué plus tard par mail.</p>
+  </div>
+
+  <div id="form-block">
+    <div class="info">
+      <h3>🏆 Le principe</h3>
+      <p>Les <strong>12 meilleurs chronos de chaque catégorie</strong> sur les Hyrox Challenge La Buse se retrouvent pour la Grande Finale.</p>
+    </div>
+    <div class="info tenue">
+      <h3>👕 Tenue complète obligatoire</h3>
+      <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>personnalisée et commandée sur mesure</strong>. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
+      <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>.</p>
+      <p style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:8px 10px;color:#ffd0c8;margin-top:8px;">🚫 <strong style="color:#fff;">La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles ci-dessous avant de choisir.</p>
+      <details class="guide" id="guide">
+        <summary>📏 Guide des tailles DromFit (le même pour tous les modèles)</summary>
+        <h4>Femme · hauts</h4>
+        <table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr>
+          <tr><td>Tour de poitrine (cm)</td><td>77-82</td><td>83-88</td><td>89-94</td><td>95-100</td><td>101-105</td></tr>
+          <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr>
+          <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>112-117</td></tr></table>
+        <h4>Femme · shorts</h4>
+        <table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr>
+          <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr>
+          <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>113-117</td></tr></table>
+        <h4>Homme · hauts</h4>
+        <table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
+          <tr><td>Tour de poitrine (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr>
+          <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr>
+          <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>
+        <h4>Homme · shorts</h4>
+        <table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
+          <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr>
+          <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>
+        <p style="font-size:12px;color:#888;margin-top:8px;">Source : <a href="https://dromfit.co/products/short-hybrid-black" target="_blank" rel="noopener" style="color:#FFEE00;">guide des tailles DromFit</a>. Mesure-toi avant de choisir.</p>
+      </details>
+    </div>
+
+    <div class="retrouver" id="bloc-retrouver">
+      <div class="r-titre">🔒 Réservé aux qualifiés ELITE 12</div>
+      <div style="background:#2a0a0a;border:2px solid #C0392B;border-radius:8px;padding:10px 12px;color:#ffd0c8;font-size:13px;line-height:1.5;margin:8px 0;">⏳ <strong style="color:#fff;">Tu as 7 jours pour t'inscrire, jusqu'au dimanche 20 décembre à 23h59.</strong><br>Passé ce délai, <strong style="color:#fff;">ta place est perdue</strong> : elle sera proposée à l'athlète suivant au classement.</div>
+      <div class="r-sub">Tape l'email utilisé pour ton inscription au Hyrox Challenge La Buse : on vérifie ta qualification et on remplit tout pour toi.</div>
+      <div class="r-ligne">
+        <input id="email_retrouver" type="email" placeholder="ton.email@exemple.com" autocomplete="email" onkeydown="if(event.key==='Enter')retrouver()">
+        <button id="btn-retrouver" onclick="retrouver()">Retrouver</button>
+      </div>
+      <div class="r-msg" id="msg-retrouver"></div>
+    </div>
+    <div class="bravo" id="bravo" style="display:none;"></div>
+
+    <div id="bloc-choix" style="display:none;">
+    <div class="cartes-titre">1. Ta catégorie</div>
+    <div class="cartes" id="cartes"></div>
+    </div>
+
+    <div class="form-card" id="form-card" style="display:none;">
+      <h2 id="form-titre">2. Tes infos</h2>
+      <div class="form-sub">Tous les champs sont obligatoires.</div>
+
+      <div class="section-divider" id="titre-a1">Athlète</div>
+      <div class="row2">
+        <div class="field"><label>Prénom</label><input id="a1_prenom" autocomplete="given-name"></div>
+        <div class="field"><label>Nom</label><input id="a1_nom" autocomplete="family-name"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Email</label><input id="a1_email" type="email" autocomplete="email"></div>
+        <div class="field"><label>Téléphone</label><input id="a1_tel" type="tel" autocomplete="tel"></div>
+      </div>
+      <div class="field"><label>Date de naissance</label><input id="a1_dob" type="date"></div>
+      <div class="row2">
+        <div class="field"><label>Tenue</label><select id="a1_coupe" onchange="rendreTenue('a1')"><option value="">—</option><option value="Femme">Coupe femme</option><option value="Homme">Coupe homme</option></select></div>
+        <div></div>
+      </div>
+
+      <div id="a1_tenue"></div>
+
+      <div id="bloc-a2" style="display:none;">
+        <div class="section-divider">Athlète 2 (ton équipier)</div>
+        <div class="row2">
+          <div class="field"><label>Prénom</label><input id="a2_prenom"></div>
+          <div class="field"><label>Nom</label><input id="a2_nom"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Email</label><input id="a2_email" type="email"></div>
+          <div class="field"><label>Téléphone</label><input id="a2_tel" type="tel"></div>
+        </div>
+        <div class="field"><label>Date de naissance</label><input id="a2_dob" type="date"></div>
+        <div class="row2">
+          <div class="field"><label>Tenue</label><select id="a2_coupe" onchange="rendreTenue('a2')"><option value="">—</option><option value="Femme">Coupe femme</option><option value="Homme">Coupe homme</option></select></div>
+          <div></div>
+        </div>
+        <div id="a2_tenue"></div>
+      </div>
+
+      <div class="section-divider">Contact d'urgence</div>
+      <div class="row2">
+        <div class="field"><label>Prénom</label><input id="urg_prenom"></div>
+        <div class="field"><label>Nom</label><input id="urg_nom"></div>
+      </div>
+      <div class="field"><label>Téléphone</label><input id="urg_tel" type="tel"></div>
+
+      <div class="section-divider">Conditions</div>
+      <div class="sur-mesure">⚠️ <strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (plus haut). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
+      <div class="checkboxes">
+        <label><input type="checkbox" id="tenue_sur_mesure"> <span id="txt-tenue">J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.</span></label>
+        <label><input type="checkbox" id="sante"> <span id="txt-sante">J'atteste être en bonne santé et apte à la pratique sportive intensive.</span></label>
+        <label><input type="checkbox" id="non_remboursable"> <span>J'ai compris que l'inscription est <strong>ferme et non remboursable</strong>.</span></label>
+      </div>
+
+      <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
+      <button class="btn-submit" id="btn" onclick="envoyer()">Valider et passer au paiement</button>
+      <div class="error" id="err"></div>
+    </div>
+  </div>
+
+  <div class="contact">Une question ? ✉️ <a href="mailto:htclabuse@gmail.com">htclabuse@gmail.com</a></div>
+</div>
+
+<script>
+  const PRIX = 89; // € par athlète, tenue incluse (doit rester égal à PRIX dans lib/elite12.js)
+  const CATEGORIES = [
+    ['solo-rx-h', 'Solo RX Hommes', false], ['solo-rx-f', 'Solo RX Femmes', false],
+    ['solo-scaled-h', 'Solo Scaled Hommes', false], ['solo-scaled-f', 'Solo Scaled Femmes', false],
+    ['duo-rx-h', 'Duo RX Hommes', true], ['duo-rx-f', 'Duo RX Femmes', true], ['duo-rx-m', 'Duo RX Mixte', true],
+    ['duo-scaled-h', 'Duo Scaled Hommes', true], ['duo-scaled-f', 'Duo Scaled Femmes', true], ['duo-scaled-m', 'Duo Scaled Mixte', true],
+  ];
+  // Modèles de la tenue : servis par l'API (lib/elite12.js, TENUE), seule source de vérité.
+  let TENUE = null;
+  fetch('/api/elite12-checkout?tenue=1').then(r => r.json()).then(j => { TENUE = j.tenue; ['a1', 'a2'].forEach(rendreTenue); }).catch(() => {});
+  let choix = null;
+
+  const params = new URLSearchParams(location.search);
+  // Mode test (?demo=1) : faux qualifié, aucune inscription enregistrée, aucun paiement lancé.
+  const DEMO = params.get('demo') === '1';
+  if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div style="position:sticky;top:0;z-index:99;background:#FFEE00;color:#000;text-align:center;font-weight:900;padding:8px;font-size:13px;">🧪 MODE TEST : tape n\'importe quel email. Rien n\'est enregistré, aucun paiement.</div>');
+  const DEMO_DATA = email => ({ categorie: 'duo-rx-m', qualifications: [{ categorie: 'duo-rx-m', rang: 4, temps: '01:03:26', edition: 'HC #3' }],
+    a1: { prenom: 'Test', nom: 'ATHLÈTE', email, tel: '0692000000', dob: '1990-01-01', coupe: '' },
+    a2: { prenom: 'Équipier', nom: 'TEST', email: 'equipier@exemple.fr', tel: '', dob: '1990-01-01', coupe: '' } });
+  if (params.get('succes') === '1') {
+    document.getElementById('success-block').style.display = 'block';
+    document.getElementById('form-block').style.display = 'none';
+  }
+  if (params.get('annule') === '1') document.getElementById('msg-annule').style.display = 'block';
+
+  document.getElementById('cartes').innerHTML = CATEGORIES.map(([k, label, duo]) =>
+    `<button class="carte" data-k="${k}" onclick="choisir('${k}')">
+      <div class="type">${duo ? 'Duo' : 'Solo'}</div>
+      <div class="nom">${label.replace(/^(Solo|Duo) /, '')}</div>
+      <div class="prix">${duo ? PRIX * 2 : PRIX} €</div>
+      <div class="detail">${duo ? `${PRIX} € par athlète<br>2 tenues obligatoires incluses` : 'Tenue obligatoire incluse'}</div>
+    </button>`).join('');
+
+  // Qualifié dans plusieurs catégories : changer de carte recharge l'équipier de cette catégorie.
+  let source = null; // { email } ou { k } : d'où viennent les infos pré-remplies
+  function choisir(k, sansDefilement) {
+    if (source && !sansDefilement && (!choix || choix[0] !== k)) {
+      const q = source.k ? 'k=' + encodeURIComponent(source.k) : 'email=' + encodeURIComponent(source.email);
+      fetch('/api/elite12-checkout?' + q + '&categorie=' + k).then(r => r.ok ? r.json() : null).then(j => { if (j) preRemplir(j); });
+    }
+    choix = CATEGORIES.find(c => c[0] === k);
+    document.querySelectorAll('.carte').forEach(c => c.classList.toggle('choisie', c.dataset.k === k));
+    const duo = choix[2];
+    document.getElementById('form-card').style.display = 'block';
+    document.getElementById('bloc-a2').style.display = duo ? 'block' : 'none';
+    document.getElementById('titre-a1').textContent = duo ? 'Athlète 1' : 'Athlète';
+    document.getElementById('form-titre').textContent = duo ? '2. Les infos du duo' : '2. Tes infos';
+    document.getElementById('txt-sante').textContent = duo
+      ? 'Nous attestons être tous les deux en bonne santé et aptes à la pratique sportive intensive.'
+      : "J'atteste être en bonne santé et apte à la pratique sportive intensive.";
+    document.getElementById('txt-tenue').innerHTML = duo
+      ? "Nous avons vérifié nos tailles avec le guide et nous acceptons qu'<strong>aucun échange ne soit possible</strong>."
+      : "J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.";
+    document.getElementById('recap-txt').textContent = `ELITE 12 · ${choix[1]}` + (duo ? ' (2 athlètes)' : '');
+    document.getElementById('recap-total').textContent = (duo ? PRIX * 2 : PRIX) + ' €';
+    if (!sansDefilement) document.getElementById('form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Pré-remplissage : lien perso (?k=…) reçu par mail, ou email tapé sur la page.
+  function preRemplir(d) {
+    // Seules les catégories où l'athlète est qualifié sont proposées.
+    const ok = (d.qualifications || []).map(q => q.categorie);
+    document.querySelectorAll('.carte').forEach(c => c.style.display = ok.includes(c.dataset.k) ? '' : 'none');
+    document.getElementById('bloc-choix').style.display = 'block';
+    choisir(d.categorie, true);
+    [['a1', d.a1], ['a2', d.a2]].forEach(([p, a]) => {
+      if (!a) return;
+      ['prenom','nom','email','tel','dob'].forEach(c => { document.getElementById(p + '_' + c).value = a[c] || ''; });
+      document.getElementById(p + '_coupe').value = a.coupe || ''; rendreTenue(p);
+    });
+    const prenom = d.a1.prenom ? d.a1.prenom.charAt(0).toUpperCase() + d.a1.prenom.slice(1).toLowerCase() : '';
+    const b = document.getElementById('bravo');
+    const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
+    const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
+    b.innerHTML = `🔥 Bravo ${prenom}, tu fais partie de l'ELITE 12 !<br><span style="font-weight:600;font-size:13px;">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>⏳ Tu as jusqu'au dimanche 20 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</span>`;
+    b.style.display = 'block';
+    document.getElementById('bloc-retrouver').style.display = 'none';
+    (d.categorie ? document.getElementById('form-card') : document.getElementById('cartes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function retrouver() {
+    const email = val('email_retrouver');
+    const msg = document.getElementById('msg-retrouver');
+    msg.textContent = '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Email invalide.'; return; }
+    const btn = document.getElementById('btn-retrouver');
+    if (DEMO) { source = null; preRemplir(DEMO_DATA(email)); return; }
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/elite12-checkout?email=' + encodeURIComponent(email));
+      if (r.status === 410) { msg.textContent = "Le délai d'inscription des qualifiés est terminé depuis le dimanche 20 décembre à 23h59 : les places non prises sont proposées aux athlètes suivants du classement. Une question ? Écris-nous à htclabuse@gmail.com."; return; }
+      if (r.status === 404) { msg.textContent = "On ne retrouve pas cet email. Essaie celui utilisé pour t'inscrire au Hyrox Challenge, ou écris-nous à htclabuse@gmail.com."; return; }
+      if (r.status === 403) { msg.textContent = "Cet email ne fait pas partie des qualifiés ELITE 12 (les 12 meilleurs chronos de chaque catégorie). Une erreur ? Écris-nous à htclabuse@gmail.com."; return; }
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      source = { email };
+      preRemplir(j);
+    } catch (e) {
+      msg.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  if (params.get('k')) {
+    fetch('/api/elite12-checkout?k=' + encodeURIComponent(params.get('k')))
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (j) { source = { k: params.get('k') }; preRemplir(j); } })
+      .catch(() => {});
+  }
+
+  // Choix du haut et du short (modèle avec photo, puis taille) selon la coupe choisie.
+  function rendreTenue(p) {
+    const bloc = document.getElementById(p + '_tenue');
+    const t = TENUE && TENUE[val(p + '_coupe')];
+    if (!t) { bloc.innerHTML = ''; return; }
+    bloc.innerHTML = ['haut', 'short'].map(piece => {
+      const modeles = t[piece];
+      const cartes = modeles.map((m, i) => `<label class="modele"><input type="radio" name="${p}_${piece}" value="${m.id}" ${modeles.length === 1 ? 'checked' : ''} onchange="majTaillesPiece('${p}','${piece}')">
+          ${m.img ? `<img src="${m.img}" alt="${m.label}">` : `<div class="sans-photo">${piece === 'haut' ? '👕' : '🩳'}</div>`}
+          ${m.img2 ? `<img src="${m.img2}" alt="${m.label} (dos)">` : ''}
+          <div class="nom-modele">${m.label}</div></label>`).join('');
+      return `<div class="piece" id="${p}_${piece}_bloc">
+        <div class="piece-titre">${piece === 'haut' ? 'Haut' : 'Short'}${modeles.length > 1 ? ' : choisis ton modèle' : ''}</div>
+        <div class="modeles">${cartes}</div>
+        <div class="field"><label>Taille du ${piece === 'haut' ? 'haut' : 'short'}</label><select id="${p}_${piece}_taille"><option value="">—</option></select></div>
+      </div>`;
+    }).join('');
+    majTaillesPiece(p, 'haut'); majTaillesPiece(p, 'short');
+  }
+  function modeleChoisi(p, piece) { return (document.querySelector(`input[name="${p}_${piece}"]:checked`) || {}).value || ''; }
+  function majTaillesPiece(p, piece) {
+    const t = TENUE && TENUE[val(p + '_coupe')];
+    const m = t && t[piece].find(x => x.id === modeleChoisi(p, piece));
+    const sel = document.getElementById(`${p}_${piece}_taille`);
+    if (sel) sel.innerHTML = '<option value="">—</option>' + (m ? m.tailles.map(x => '<option>' + x + '</option>').join('') : '');
+  }
+
+  async function envoyer() {
+    err('');
+    if (!choix) return err('Choisis ta catégorie.');
+    const duo = choix[2];
+    const champs = ['prenom','nom','email','tel','dob','coupe','haut_taille','short_taille'];
+    const ids = champs.map(c => 'a1_' + c).concat(duo ? champs.map(c => 'a2_' + c) : []).concat(['urg_prenom','urg_nom','urg_tel']);
+    const f = { categorie: choix[0] };
+    ids.forEach(id => { const e = document.getElementById(id); f[id] = e ? e.value.trim() : ''; });
+    // Modèles choisis (cartes avec photo)
+    const tenueIds = [];
+    ['a1'].concat(duo ? ['a2'] : []).forEach(p => ['haut', 'short'].forEach(piece => { f[`${p}_${piece}`] = modeleChoisi(p, piece); tenueIds.push([p, piece]); }));
+    f.sante = document.getElementById('sante').checked;
+    f.tenue_sur_mesure = document.getElementById('tenue_sur_mesure').checked;
+    f.non_remboursable = document.getElementById('non_remboursable').checked;
+
+    document.querySelectorAll('.manquant').forEach(e => e.classList.remove('manquant'));
+    let manque = ids.filter(id => !f[id]).map(id => { const e = document.getElementById(id) || document.getElementById(id.slice(0, 2) + '_coupe'); e.classList.add('manquant'); return id; }).length > 0;
+    tenueIds.forEach(([p, piece]) => { if (!f[`${p}_${piece}`]) { const e = document.getElementById(`${p}_${piece}_bloc`) || document.getElementById(p + '_coupe'); e.classList.add('manquant'); manque = true; } });
+    ['a1_email', 'a2_email'].forEach(id => {
+      if (f[id] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f[id])) { document.getElementById(id).classList.add('manquant'); manque = true; }
+    });
+    ['sante', 'tenue_sur_mesure', 'non_remboursable'].forEach(id => {
+      if (!f[id]) { document.getElementById(id).closest('label').classList.add('manquant'); manque = true; }
+    });
+    if (manque) {
+      err('Il manque des informations : elles sont entourées en rouge.');
+      document.querySelector('.manquant').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (DEMO) {
+      document.getElementById('err').innerHTML = '<span style="color:#4ade80;">✅ Mode test : tout est bon ! En vrai, l\'athlète serait maintenant envoyé sur la page de paiement Stripe (' + document.getElementById('recap-total').textContent + ').</span>';
+      return;
+    }
+    const btn = document.getElementById('btn');
+    btn.disabled = true; btn.textContent = 'Un instant…';
+    try {
+      const r = await fetch('/api/elite12-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      if (j.url) { location.href = j.url; return; }
+      throw new Error('Réponse inattendue');
+    } catch (e) {
+      err(e.message);
+      btn.disabled = false; btn.textContent = 'Valider et passer au paiement';
+    }
+  }
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function err(msg) { document.getElementById('err').textContent = msg; }
+</script>
+</body>
+</html>

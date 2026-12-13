@@ -1,0 +1,216 @@
+import Stripe from 'stripe';
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, emailValide } from '../lib/kids.js';
+import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue } from '../lib/elite12.js';
+import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
+
+// ============================================================================
+// Inscription ELITE 12 — Grande Finale (page elite12-inscription.html).
+//
+//  GET ?k=… ou ?email=… → pré-remplissage (lien perso envoyé aux qualifiés,
+//         ou email tapé sur la page).
+//  POST → enregistre la fiche (catégorie « Elite 12 », statut 'en_attente')
+//         puis crée une session Stripe Checkout sur le compte Training Club
+//         (STRIPE_KIDS_SECRET_KEY) : 89 € par athlète, tenue incluse, sans
+//         option ni code promo. Le webhook api/kids-webhook.js passe la fiche
+//         en 'paye' et envoie la confirmation.
+//
+// Duo : un seul paiement pour les deux (2 × 89 €), l'équipier est dans co1_*.
+// ============================================================================
+
+// Passer à false pour fermer les inscriptions.
+// Priorité aux qualifiés jusqu'au dimanche 20/12/2026 23h59 (heure de La Réunion), puis fermeture automatique.
+const DATE_LIMITE = new Date('2026-12-20T23:59:59+04:00');
+const INSCRIPTIONS_OUVERTES = () => Date.now() <= DATE_LIMITE.getTime();
+
+function nettoie(s, max = 80) { return String(s || '').trim().slice(0, max); }
+
+function athlete(b, p) {
+  return {
+    prenom: nettoie(b[p + 'prenom']),
+    nom: nettoie(b[p + 'nom']).toUpperCase(),
+    email: nettoie(b[p + 'email'], 120).toLowerCase(),
+    tel: nettoie(b[p + 'tel'], 20),
+    dob: nettoie(b[p + 'dob'], 10),
+    coupe: nettoie(b[p + 'coupe'], 10),
+    haut: nettoie(b[p + 'haut'], 30),
+    haut_taille: nettoie(b[p + 'haut_taille'], 5),
+    short: nettoie(b[p + 'short'], 30),
+    short_taille: nettoie(b[p + 'short_taille'], 5),
+  };
+}
+
+function erreurAthlete(a, qui) {
+  if (Object.values(a).some(v => !v)) return `Tous les champs ${qui} sont requis.`;
+  if (!emailValide(a.email)) return `Email ${qui} invalide.`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dob)) return `Date de naissance ${qui} invalide.`;
+  a.tenue = texteTenue(a.coupe, a.haut, a.haut_taille, a.short, a.short_taille);
+  if (!a.tenue) return `Choix de tenue ${qui} incomplet.`;
+  return null;
+}
+
+// GET ?k=<lien perso> ou ?email=… → infos de l'athlète QUALIFIÉ pour pré-remplir la page.
+// Seuls les qualifiés (lib/elite12-qualifies.js) peuvent s'inscrire : la page part
+// toujours d'ici. La recherche par email remplit tout, téléphone et date de naissance
+// compris : choix assumé par Stéphanie le 10/12/2026 pour aller plus vite.
+const COLONNES = 'id,prenom,nom,email,telephone,date_naissance,genre,categorie,co1_prenom,co1_nom,co1_email,co1_date_naissance';
+
+function titulaireDe(r) {
+  return { prenom: r.prenom || '', nom: r.nom || '', email: r.email || '', tel: r.telephone || '', dob: r.date_naissance || '', coupe: TENUE[r.genre] ? r.genre : '' };
+}
+function equipierDe(r) {
+  return { prenom: r.co1_prenom || '', nom: r.co1_nom || '', email: r.co1_email || '', tel: '', dob: r.co1_date_naissance || '', coupe: '' };
+}
+// « NOM Prénom » de la liste → { nom, prenom } : les mots tout en majuscules forment le nom.
+function decoupe(m) {
+  const mots = String(m).split(' ');
+  const nom = mots.filter(w => w === w.toUpperCase() && /[A-Z]/i.test(w));
+  const prenom = mots.filter(w => !nom.includes(w));
+  return { prenom: prenom.join(' '), nom: nom.join(' '), email: '', tel: '', dob: '', coupe: '' };
+}
+
+// Cherche la personne derrière un email (titulaire ou équipier d'une fiche) et ses qualifications.
+// Renvoie null si l'email est inconnu, { qualifications: [] } s'il n'est pas qualifié.
+async function athleteQualifie(db, email) {
+  const motif = email.replace(/_/g, '\\_'); // « _ » est un joker de ilike
+  const { data: rows } = await db.from('Inscriptions').select(COLONNES)
+    .or(`email.ilike.${motif},co1_email.ilike.${motif}`)
+    .order('id', { ascending: false }).limit(30);
+  if (!rows || !rows.length) return null;
+  const fiches = rows.map(r => {
+    const equipier = String(r.email || '').toLowerCase() !== email;
+    return { r, moi: equipier ? equipierDe(r) : titulaireDe(r), autre: equipier ? titulaireDe(r) : equipierDe(r) };
+  });
+  const quals = [];
+  for (const f of fiches) {
+    for (const q of qualificationsDe(f.moi.nom, f.moi.prenom)) {
+      if (!quals.some(x => x.categorie === q.categorie)) quals.push(q);
+    }
+  }
+  return { fiches, quals };
+}
+
+function versPage(trouve, categorieVoulue) {
+  const { fiches, quals } = trouve;
+  const q = quals.find(x => x.categorie === categorieVoulue) || quals[0];
+  const moi = { ...fiches[0].moi };
+  if (!moi.coupe) moi.coupe = (fiches.find(f => f.moi.coupe) || {}).moi?.coupe || '';
+  let a2 = null;
+  if (CATEGORIES[q.categorie].duo) {
+    // L'équipier qualifié : l'autre membre de l'équipe dans la liste.
+    const cleMoi = normNom(`${moi.nom} ${moi.prenom}`);
+    const autreNom = q.membres.find(m => normNom(m) !== cleMoi);
+    if (autreNom) {
+      const f = fiches.find(x => normNom(`${x.autre.nom} ${x.autre.prenom}`) === normNom(autreNom));
+      a2 = f ? f.autre : decoupe(autreNom);
+    }
+  }
+  return {
+    categorie: q.categorie,
+    qualifications: quals.map(x => ({ categorie: x.categorie, rang: x.rang, temps: x.temps, edition: x.edition })),
+    a1: moi, a2,
+  };
+}
+
+async function preRemplissage(db, q, res) {
+  let email;
+  if (q.k) {
+    const id = lireLienPerso(q.k);
+    if (!id) return res.status(404).json({ error: 'Lien invalide.' });
+    const { data: r } = await db.from('Inscriptions').select('email').eq('id', id).single();
+    if (!r || !r.email) return res.status(404).json({ error: 'Lien invalide.' });
+    email = String(r.email).trim().toLowerCase();
+  } else {
+    email = nettoie(q.email, 120).toLowerCase();
+  }
+  // Pas de % * , ( ) : jokers ou caractères qui casseraient le filtre (« %@%.% » trouverait n'importe qui).
+  if (!emailValide(email) || /[%*,()\\]/.test(email)) return res.status(400).json({ error: 'Email invalide.' });
+  const trouve = await athleteQualifie(db, email);
+  if (!trouve) return res.status(404).json({ error: 'introuvable' });
+  if (!trouve.quals.length) return res.status(403).json({ error: 'non qualifié' });
+  return res.status(200).json(versPage(trouve, q.categorie));
+}
+
+export default async function handler(req, res) {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY;
+  if (!serviceKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
+  const db = createClient(SUPABASE_URL, serviceKey);
+  if (req.method === 'GET' && 'tenue' in (req.query || {})) return res.status(200).json({ tenue: TENUE });
+  if (req.method === 'GET') {
+    if (!INSCRIPTIONS_OUVERTES()) return res.status(410).json({ error: 'fermé' });
+    try { return await preRemplissage(db, req.query || {}, res); }
+    catch (e) { return res.status(500).json({ error: e.message }); }
+  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
+  if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Les inscriptions ELITE 12 sont fermées depuis le dimanche 20 décembre à 23h59.' });
+  const stripeKey = process.env.STRIPE_KIDS_SECRET_KEY;
+  if (!stripeKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
+
+  const b = req.body || {};
+  const cat = CATEGORIES[b.categorie];
+  if (!cat) return res.status(400).json({ error: 'Choisis ta catégorie.' });
+  const a1 = athlete(b, 'a1_');
+  const e1 = erreurAthlete(a1, cat.duo ? "de l'athlète 1" : 'athlète');
+  if (e1) return res.status(400).json({ error: e1 });
+  let a2 = null;
+  if (cat.duo) {
+    a2 = athlete(b, 'a2_');
+    const e2 = erreurAthlete(a2, "de l'athlète 2");
+    if (e2) return res.status(400).json({ error: e2 });
+  }
+  const urg = { prenom: nettoie(b.urg_prenom), nom: nettoie(b.urg_nom).toUpperCase(), tel: nettoie(b.urg_tel, 20) };
+  if (Object.values(urg).some(v => !v)) return res.status(400).json({ error: "Le contact d'urgence est requis." });
+  if (b.sante !== true) return res.status(400).json({ error: "L'attestation de santé est obligatoire." });
+  if (b.tenue_sur_mesure !== true) return res.status(400).json({ error: "Il faut accepter que la tenue est commandée sur mesure, sans échange possible." });
+  if (b.non_remboursable !== true) return res.status(400).json({ error: "Il faut accepter que l'inscription n'est pas remboursable." });
+
+  const nb = cat.duo ? 2 : 1;
+  try {
+    // Réservé aux qualifiés : l'email de l'athlète 1 doit être celui d'un qualifié de cette catégorie.
+    if (/[%*,()\\]/.test(a1.email)) return res.status(400).json({ error: 'Email invalide.' });
+    const trouve = await athleteQualifie(db, a1.email);
+    if (!trouve || !trouve.quals.some(q => q.categorie === b.categorie)) {
+      return res.status(403).json({ error: `L'ELITE 12 est réservée aux qualifiés : cet email ne correspond pas à un athlète qualifié en ${cat.label}. Une erreur ? Écris-nous à htclabuse@gmail.com.` });
+    }
+    // Même athlète déjà inscrit et payé ? Pas de doublon.
+    const { data: existants } = await db.from('Inscriptions')
+      .select('id').eq('categorie', CATEGORIE).eq('statut_paiement', 'paye')
+      .ilike('prenom', a1.prenom).ilike('nom', a1.nom).eq('date_naissance', a1.dob);
+    if (existants && existants.length) {
+      return res.status(409).json({ error: `${a1.prenom} est déjà inscrit(e) à l'ELITE 12. Une question ? Écris-nous à htclabuse@gmail.com.` });
+    }
+
+    const fiche = {
+      nom: a1.nom, prenom: a1.prenom, email: a1.email, telephone: a1.tel, date_naissance: a1.dob, genre: a1.coupe,
+      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb, statut_paiement: 'en_attente',
+      tshirt_coupe: a1.coupe, tenue: a2 ? `${a1.prenom} : ${a1.tenue} | ${a2.prenom} : ${a2.tenue}` : a1.tenue,
+      ...(a2 ? { co1_prenom: a2.prenom, co1_nom: a2.nom, co1_email: a2.email, co1_date_naissance: a2.dob,
+        co1_tshirt: a2.coupe } : {}),
+      contact_urgence_prenom: urg.prenom, contact_urgence_nom: urg.nom, contact_urgence_tel: urg.tel,
+      sante_declaree: true,
+    };
+    const { data: inserted, error: insErr } = await db.from('Inscriptions').insert(fiche).select('id').single();
+    if (insErr) return res.status(500).json({ error: 'Enregistrement impossible : ' + insErr.message });
+    const id = inserted.id;
+
+    const stripe = new Stripe(stripeKey);
+    const origin = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
+    const qui = a2 ? `${a1.prenom} ${a1.nom} + ${a2.prenom} ${a2.nom}` : `${a1.prenom} ${a1.nom}`;
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      locale: 'fr',
+      customer_email: a1.email,
+      client_reference_id: String(id),
+      metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: cat.label, athletes: qui, tenue: String(fiche.tenue).slice(0, 480) },
+      line_items: [{ quantity: nb, price_data: { currency: 'eur', unit_amount: PRIX * 100,
+        product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
+          description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } }],
+      success_url: `${origin}/elite12-inscription.html?succes=1`,
+      cancel_url: `${origin}/elite12-inscription.html?annule=1`,
+    });
+    return res.status(200).json({ url: session.url, id });
+  } catch (e) {
+    console.error('elite12-checkout', e);
+    return res.status(500).json({ error: e.message });
+  }
+}
