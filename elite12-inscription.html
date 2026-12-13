@@ -319,7 +319,7 @@
     b.style.display = 'block';
     document.getElementById('bloc-retrouver').style.display = 'none';
     // Retour en haut de la page : l'athlète relit tout (principe, tenue) avant ses infos.
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0); setTimeout(() => window.scrollTo(0, 0), 150);
   }
 
   async function retrouver() {
