@@ -176,17 +176,27 @@ export default async function handler(req, res) {
     // Déjà inscrit et payé ? Pas de doublon. On regarde titulaire ET équipier des
     // inscriptions payées : en duo, les deux reçoivent l'invitation et le second
     // ne doit pas pouvoir réinscrire (et repayer) le même duo.
-    const { data: payes } = await db.from('Inscriptions')
-      .select('nom,prenom,co1_nom,co1_prenom,niveau').eq('categorie', CATEGORIE).eq('statut_paiement', 'paye');
-    const dejaInscrits = new Set();
-    for (const r of payes || []) {
-      dejaInscrits.add(normNom(`${r.nom || ''} ${r.prenom || ''}`) + '|' + r.niveau);
-      if (r.co1_nom) dejaInscrits.add(normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) + '|' + r.niveau);
-    }
-    for (const a of [a1, a2].filter(Boolean)) {
-      if (dejaInscrits.has(normNom(`${a.nom} ${a.prenom}`) + '|' + cat.label)) {
-        return res.status(409).json({ error: `${a.prenom} ${a.nom} est déjà inscrit(e) à l'ELITE 12 en ${cat.label}${cat.duo ? ' (ton équipier a peut-être déjà inscrit le duo)' : ''}. Une question ? Écris-nous à htclabuse@gmail.com.` });
+    // Paiement en cours (fiche en attente de moins de 31 min, durée de vie d'une session
+    // Stripe ici) : si c'est l'AUTRE équipier qui paie, on bloque ; si c'est le même
+    // athlète qui recommence, on ferme ses anciennes sessions Stripe (voir plus bas).
+    const depuis = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+    const { data: fichesElite } = await db.from('Inscriptions')
+      .select('id,email,statut_paiement,created_at,nom,prenom,co1_nom,co1_prenom,niveau').eq('categorie', CATEGORIE)
+      .or(`statut_paiement.eq.paye,and(statut_paiement.eq.en_attente,created_at.gte."${depuis}")`);
+    const membresDe = r => [normNom(`${r.nom || ''} ${r.prenom || ''}`), r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null].filter(Boolean);
+    const mesMembres = [a1, a2].filter(Boolean).map(a => ({ a, cle: normNom(`${a.nom} ${a.prenom}`) }));
+    const enCoursDuMeme = [];
+    for (const r of fichesElite || []) {
+      if (r.niveau !== cat.label) continue;
+      const m = mesMembres.find(x => membresDe(r).includes(x.cle));
+      if (!m) continue;
+      if (r.statut_paiement === 'paye') {
+        return res.status(409).json({ error: `${m.a.prenom} ${m.a.nom} est déjà inscrit(e) à l'ELITE 12 en ${cat.label}${cat.duo ? ' (ton équipier a peut-être déjà inscrit le duo)' : ''}. Une question ? Écris-nous à htclabuse@gmail.com.` });
       }
+      if (String(r.email || '').toLowerCase() !== a1.email) {
+        return res.status(409).json({ error: `Une inscription est déjà en cours de paiement pour ${m.a.prenom} ${m.a.nom} en ${cat.label}${cat.duo ? ' : ton équipier est sûrement en train d\'inscrire le duo' : ''}. Si ce n'est pas le cas, réessaie dans 30 minutes ou écris-nous à htclabuse@gmail.com.` });
+      }
+      enCoursDuMeme.push(r.id);
     }
 
     const fiche = {
@@ -203,11 +213,22 @@ export default async function handler(req, res) {
     const id = inserted.id;
 
     const stripe = new Stripe(stripeKey);
+    // Même athlète qui recommence : ses anciennes sessions encore ouvertes sont fermées,
+    // pour qu'il ne puisse pas payer deux fois depuis deux onglets.
+    if (enCoursDuMeme.length) {
+      try {
+        const ouvertes = await stripe.checkout.sessions.list({ status: 'open', limit: 100, created: { gte: Math.floor(Date.now() / 1000) - 3600 } });
+        for (const s of ouvertes.data) {
+          if (s.metadata?.type === TYPE_STRIPE && enCoursDuMeme.includes(parseInt(s.metadata.inscription_id, 10))) await stripe.checkout.sessions.expire(s.id);
+        }
+      } catch (e) { console.error('elite12 : fermeture anciennes sessions KO', e.message); }
+    }
     const origin = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
     const qui = a2 ? `${a1.prenom} ${a1.nom} + ${a2.prenom} ${a2.nom}` : `${a1.prenom} ${a1.nom}`;
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       locale: 'fr',
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // 30 min (minimum Stripe)
       customer_email: a1.email,
       client_reference_id: String(id),
       metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: cat.label, athletes: qui, tenue: String(fiche.tenue).slice(0, 480) },
