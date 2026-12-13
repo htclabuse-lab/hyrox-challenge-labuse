@@ -137,6 +137,22 @@ export default async function handler(req, res) {
   if (!serviceKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
   const db = createClient(SUPABASE_URL, serviceKey);
   if (req.method === 'GET' && 'tenue' in (req.query || {})) return res.status(200).json({ tenue: TENUE });
+  // Visuel Instagram après paiement : ?session=<id de session Stripe> → noms + catégorie (jamais de tailles).
+  if (req.method === 'GET' && (req.query || {}).session) {
+    try {
+      const sid = String(req.query.session);
+      if (!/^cs_[A-Za-z0-9_]+$/.test(sid)) return res.status(400).json({ error: 'Session invalide' });
+      const s = await new Stripe(process.env.STRIPE_KIDS_SECRET_KEY).checkout.sessions.retrieve(sid);
+      if (s.payment_status !== 'paid' || s.metadata?.type !== TYPE_STRIPE) return res.status(404).json({ error: 'introuvable' });
+      const { data: r } = await db.from('Inscriptions').select('prenom,nom,co1_prenom,co1_nom,niveau').eq('id', parseInt(s.metadata.inscription_id, 10)).single();
+      if (!r) return res.status(404).json({ error: 'introuvable' });
+      const duo = !!r.co1_nom;
+      return res.status(200).json({
+        duo, categorie: r.niveau || '', feminin: /Femmes$/.test(r.niveau || ''),
+        athletes: [`${r.prenom} ${r.nom}`].concat(duo ? [`${r.co1_prenom} ${r.co1_nom}`] : []),
+      });
+    } catch (e) { return res.status(404).json({ error: 'introuvable' }); }
+  }
   if (req.method === 'GET') {
     if (!INSCRIPTIONS_OUVERTES()) return res.status(410).json({ error: 'fermé' });
     try { return await preRemplissage(db, req.query || {}, res); }
@@ -235,7 +251,7 @@ export default async function handler(req, res) {
       line_items: [{ quantity: nb, price_data: { currency: 'eur', unit_amount: PRIX * 100,
         product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
           description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } }],
-      success_url: `${origin}/elite12-inscription.html?succes=1`,
+      success_url: `${origin}/elite12-inscription.html?succes=1&s={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/elite12-inscription.html?annule=1`,
     });
     return res.status(200).json({ url: session.url, id });

@@ -95,6 +95,13 @@
     .bravo { text-align: center; }
     .bravo .b-titre { font-size: 30px; line-height: 1.1; }
     .bravo .b-txt { font-size: 14px; color: #cfcfcf; margin-top: 8px; line-height: 1.6; }
+    .galerie-titre { font-size: 12px; color: var(--texte2); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; margin: 14px 0 8px; }
+    .galerie { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .galerie figure { background: #fff; border-radius: 8px; overflow: hidden; }
+    .galerie img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+    .galerie figcaption { background: var(--fond); color: var(--texte); font-size: 11px; font-weight: 600; padding: 5px 6px; line-height: 1.25; }
+    .partage canvas { width: 100%; max-width: 320px; border-radius: 12px; border: 1px solid var(--bord); display: block; margin: 16px auto 0; }
+    .partage button { margin-top: 14px; padding: 15px 22px; background: var(--jaune); color: #0D0D0D; border: none; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer; font-family: inherit; text-transform: uppercase; }
     @media (max-width: 400px) { .cartes { grid-template-columns: 1fr; } .hero h1 { font-size: 68px; } .decompte { gap: 14px; } .decompte .n { font-size: 36px; } }
   </style>
 </head>
@@ -116,6 +123,11 @@
   <div id="success-block" class="success" style="display:none;">
     <h2 class="titre">Inscription confirmée</h2>
     <p>Bienvenue dans la Grande Finale ELITE 12.<br>Tu vas recevoir un mail de confirmation. L'horaire de départ sera communiqué plus tard par mail.</p>
+    <div class="partage" id="partage" style="display:none;">
+      <p style="margin-top:18px;">Partage ta qualification en story Instagram :</p>
+      <canvas id="visuel" width="1080" height="1920"></canvas>
+      <button onclick="partager()">Partager mon visuel</button>
+    </div>
   </div>
 
   <div id="form-block">
@@ -127,6 +139,7 @@
       <h3 class="titre">Tenue complète obligatoire</h3>
       <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>d'une valeur de plus de 70 €</strong> (prix public DromFit), personnalisée et commandée sur mesure. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
       <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>.</p>
+      <div id="galerie"></div>
       <p class="note"><strong>La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles (sous chaque modèle) avant de choisir.</p>
     </div>
 
@@ -218,7 +231,12 @@
   ];
   // Modèles de la tenue : servis par l'API (lib/elite12.js, TENUE), seule source de vérité.
   let TENUE = null;
-  fetch('/api/elite12-checkout?tenue=1').then(r => r.json()).then(j => { TENUE = j.tenue; ['a1', 'a2'].forEach(rendreTenue); }).catch(() => {});
+  fetch('/api/elite12-checkout?tenue=1').then(r => r.json()).then(j => { TENUE = j.tenue; rendreGalerie(); ['a1', 'a2'].forEach(rendreTenue); }).catch(() => {});
+  // Toutes les tenues, visibles dès l'arrivée sur la page (bloc « Tenue complète »).
+  function rendreGalerie() {
+    document.getElementById('galerie').innerHTML = ['Femme', 'Homme'].map(c => `<div class="galerie-titre">Tenue ${c.toLowerCase()}</div><div class="galerie">${
+      ['haut', 'short'].flatMap(p => TENUE[c][p]).map(m => `<figure><img src="${m.img}" alt="${m.label}" loading="lazy"><figcaption>${m.label}</figcaption></figure>`).join('')}</div>`).join('');
+  }
   let choix = null;
 
   const params = new URLSearchParams(location.search);
@@ -239,6 +257,8 @@
     a1: { prenom: 'Test', nom: 'ATHLÈTE', email, tel: '0692000000', dob: '1990-01-01', coupe: '' },
     a2: { prenom: 'Équipier', nom: 'TEST', email: 'equipier@exemple.fr', tel: '', dob: '1990-01-01', coupe: '' } });
   if (params.get('succes') === '1') {
+    if (params.get('s')) fetch('/api/elite12-checkout?session=' + encodeURIComponent(params.get('s')))
+      .then(r => r.ok ? r.json() : null).then(j => { if (j) dessinerVisuel(j); }).catch(() => {});
     document.getElementById('success-block').style.display = 'block';
     document.getElementById('form-block').style.display = 'none';
   }
@@ -287,7 +307,9 @@
     [['a1', d.a1], ['a2', d.a2]].forEach(([p, a]) => {
       if (!a) return;
       ['prenom','nom','email','tel','dob'].forEach(c => { document.getElementById(p + '_' + c).value = a[c] || ''; });
-      document.getElementById(p + '_coupe').value = a.coupe || ''; rendreTenue(p);
+      // Coupe vide : on la déduit de la catégorie (Hommes / Femmes) ; en mixte, l'athlète choisit.
+      const g = /-h$/.test(d.categorie) ? 'Homme' : /-f$/.test(d.categorie) ? 'Femme' : '';
+      document.getElementById(p + '_coupe').value = a.coupe || g; rendreTenue(p);
     });
     const prenom = d.a1.prenom ? d.a1.prenom.charAt(0).toUpperCase() + d.a1.prenom.slice(1).toLowerCase() : '';
     const b = document.getElementById('bravo');
@@ -296,7 +318,8 @@
     b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Tu as jusqu'au dimanche 20 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
     document.getElementById('bloc-retrouver').style.display = 'none';
-    (d.categorie ? document.getElementById('form-card') : document.getElementById('cartes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Retour en haut de la page : l'athlète relit tout (principe, tenue) avant ses infos.
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function retrouver() {
@@ -334,7 +357,7 @@
   function rendreTenue(p) {
     const bloc = document.getElementById(p + '_tenue');
     const t = TENUE && TENUE[val(p + '_coupe')];
-    if (!t) { bloc.innerHTML = ''; return; }
+    if (!t) { bloc.innerHTML = TENUE ? '<div class="encadre">Choisis <strong>Coupe femme</strong> ou <strong>Coupe homme</strong> juste au-dessus pour voir les modèles de la tenue.</div>' : ''; return; }
     bloc.innerHTML = ['haut', 'short'].map(piece => {
       const modeles = t[piece];
       const cartes = modeles.map((m, i) => `<label class="modele"><input type="radio" name="${p}_${piece}" value="${m.id}" ${modeles.length === 1 ? 'checked' : ''} onchange="majTaillesPiece('${p}','${piece}')">
@@ -358,6 +381,36 @@
     const m = t && t[piece].find(x => x.id === modeleChoisi(p, piece));
     const sel = document.getElementById(`${p}_${piece}_taille`);
     if (sel) sel.innerHTML = '<option value="">—</option>' + (m ? m.tailles.map(x => '<option>' + x + '</option>').join('') : '');
+  }
+
+  // Visuel story Instagram (1080 × 1920) après paiement : nom(s), catégorie, date. Pas de tailles.
+  async function dessinerVisuel(d) {
+    try { await document.fonts.load('100px Anton'); await document.fonts.load('600 40px Inter'); } catch (e) {}
+    const cv = document.getElementById('visuel'), x = cv.getContext('2d'), W = 1080, H = 1920;
+    x.fillStyle = '#0D0D0D'; x.fillRect(0, 0, W, H);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const anton = s => `${s}px Anton, Impact, sans-serif`, inter = (s, w) => `${w || 600} ${s}px Inter, Arial, sans-serif`;
+    const ajuste = (txt, taille, max) => { let s = taille; x.font = anton(s); while (x.measureText(txt).width > max && s > 40) { s -= 4; x.font = anton(s); } return s; };
+    x.fillStyle = '#8C8C8C'; x.font = inter(34); x.fillText('HYROX CHALLENGE LA BUSE', W / 2, 330);
+    x.fillStyle = '#F2F2F2'; x.font = anton(300); x.fillText('ELITE 12', W / 2, 640);
+    x.fillStyle = '#FFE500'; x.fillRect(W / 2 - 120, 700, 240, 8);
+    x.fillStyle = '#8C8C8C'; x.font = inter(40); x.fillText('QUALIFIÉ' + (d.duo ? 'S' : (d.feminin ? 'E' : '')) + ' POUR LA GRANDE FINALE', W / 2, 820);
+    x.fillStyle = '#F2F2F2';
+    const noms = d.athletes.map(a => a.toUpperCase());
+    noms.forEach((n, i) => { ajuste(n, 120, W - 140); x.fillText(n, W / 2, (d.duo ? 1000 : 1060) + i * 150); });
+    x.fillStyle = '#F2F2F2'; x.font = inter(52, 700); x.fillText(d.categorie.toUpperCase(), W / 2, d.duo ? 1330 : 1230);
+    x.fillStyle = '#F2F2F2'; x.font = anton(84); x.fillText('DIMANCHE 7 MARS 2027', W / 2, 1560);
+    x.fillStyle = '#8C8C8C'; x.font = inter(30); x.fillText('HYROX TRAINING CLUB LA BUSE', W / 2, 1760);
+    document.getElementById('partage').style.display = 'block';
+  }
+  async function partager() {
+    const cv = document.getElementById('visuel');
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const fichier = new File([blob], 'elite12.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+      try { await navigator.share({ files: [fichier], title: 'ELITE 12' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'elite12.png'; a.click();
   }
 
   async function envoyer() {
