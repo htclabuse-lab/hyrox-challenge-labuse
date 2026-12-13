@@ -173,12 +173,20 @@ export default async function handler(req, res) {
     if (!trouve || !trouve.quals.some(q => q.categorie === b.categorie)) {
       return res.status(403).json({ error: `L'ELITE 12 est réservée aux qualifiés : cet email ne correspond pas à un athlète qualifié en ${cat.label}. Une erreur ? Écris-nous à htclabuse@gmail.com.` });
     }
-    // Même athlète déjà inscrit et payé ? Pas de doublon.
-    const { data: existants } = await db.from('Inscriptions')
-      .select('id').eq('categorie', CATEGORIE).eq('statut_paiement', 'paye')
-      .ilike('prenom', a1.prenom).ilike('nom', a1.nom).eq('date_naissance', a1.dob);
-    if (existants && existants.length) {
-      return res.status(409).json({ error: `${a1.prenom} est déjà inscrit(e) à l'ELITE 12. Une question ? Écris-nous à htclabuse@gmail.com.` });
+    // Déjà inscrit et payé ? Pas de doublon. On regarde titulaire ET équipier des
+    // inscriptions payées : en duo, les deux reçoivent l'invitation et le second
+    // ne doit pas pouvoir réinscrire (et repayer) le même duo.
+    const { data: payes } = await db.from('Inscriptions')
+      .select('nom,prenom,co1_nom,co1_prenom,niveau').eq('categorie', CATEGORIE).eq('statut_paiement', 'paye');
+    const dejaInscrits = new Set();
+    for (const r of payes || []) {
+      dejaInscrits.add(normNom(`${r.nom || ''} ${r.prenom || ''}`) + '|' + r.niveau);
+      if (r.co1_nom) dejaInscrits.add(normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) + '|' + r.niveau);
+    }
+    for (const a of [a1, a2].filter(Boolean)) {
+      if (dejaInscrits.has(normNom(`${a.nom} ${a.prenom}`) + '|' + cat.label)) {
+        return res.status(409).json({ error: `${a.prenom} ${a.nom} est déjà inscrit(e) à l'ELITE 12 en ${cat.label}${cat.duo ? ' (ton équipier a peut-être déjà inscrit le duo)' : ''}. Une question ? Écris-nous à htclabuse@gmail.com.` });
+      }
     }
 
     const fiche = {
