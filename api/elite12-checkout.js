@@ -19,7 +19,7 @@ import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
 // ============================================================================
 
 // Passer à false pour fermer les inscriptions.
-// Priorité aux qualifiés jusqu'au dimanche 20/12/2026 23h59 (heure de La Réunion), puis fermeture automatique.
+// Priorité aux qualifiés jusqu'au mardi 22/12/2026 23h59 (heure de La Réunion), puis fermeture automatique.
 // DATE_LIMITE vient de lib/elite12.js (même date que le décompte de la page).
 const INSCRIPTIONS_OUVERTES = () => Date.now() <= DATE_LIMITE.getTime();
 
@@ -159,7 +159,7 @@ export default async function handler(req, res) {
     catch (e) { return res.status(500).json({ error: e.message }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
-  if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Les inscriptions ELITE 12 sont fermées depuis le dimanche 20 décembre à 23h59.' });
+  if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Les inscriptions ELITE 12 sont fermées depuis le mardi 22 décembre à 23h59.' });
   const stripeKey = process.env.STRIPE_KIDS_SECRET_KEY;
   if (!stripeKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
 
