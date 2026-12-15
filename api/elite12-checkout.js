@@ -253,8 +253,8 @@ export default async function handler(req, res) {
         product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
           description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } },
         ...(pack ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: PACK_PHOTO_PRIX * 100,
-          product_data: { name: `Pack photo${cat.duo ? ' (pour le duo)' : ''}`,
-            description: `${PACK_PHOTO_MIN} photos garanties, ou le pack est remboursé` } } }] : [])],
+          product_data: { name: `Pack photo${cat.duo ? ' (1 pack par équipe)' : ''}`,
+            description: `${PACK_PHOTO_MIN} photos garanties${cat.duo ? ' par équipe' : ''}, ou le pack est remboursé` } } }] : [])],
       success_url: `${origin}/elite12-inscription.html?succes=1&s={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/elite12-inscription.html?annule=1`,
     });

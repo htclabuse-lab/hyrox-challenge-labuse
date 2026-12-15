@@ -206,7 +206,7 @@
 
       <div class="section-divider">Pack photo (en option)</div>
       <div class="checkboxes">
-        <label><input type="checkbox" id="pack_photo" onchange="majTotal()"> <span><strong>Ajouter le pack photo : + 20 €<span id="txt-pack-duo"></span></strong><br><strong>10 photos garanties, ou le pack est remboursé.</strong></span></label>
+        <label><input type="checkbox" id="pack_photo" onchange="majTotal()"> <span><strong>Ajouter le pack photo : + 20 €<span id="txt-pack-duo"></span></strong><br><strong>10 photos garanties<span id="txt-pack-equipe"></span>, ou le pack est remboursé.</strong></span></label>
       </div>
 
       <div class="section-divider">Conditions</div>
@@ -304,7 +304,9 @@
 
   function majTotal() {
     const duo = choix[2], pack = document.getElementById('pack_photo').checked;
-    document.getElementById('txt-pack-duo').textContent = duo ? ' pour le duo' : '';
+    document.getElementById('txt-pack-duo').textContent = duo ? ' par équipe' : '';
+    document.getElementById('txt-pack-equipe').textContent = duo ? ' par équipe (pour vous deux, pas par athlète)' : '';
+    document.getElementById('txt-pack-remb').textContent = ` (sauf le pack photo, s'il y a moins de 10 photos${duo ? ' pour l\'équipe' : ''})`;
     document.getElementById('txt-pack-remb').style.display = pack ? '' : 'none';
     document.getElementById('recap-txt').textContent = `ELITE 12 · ${choix[1]}` + (duo ? ' (2 athlètes)' : '') + (pack ? ' + pack photo' : '');
     document.getElementById('recap-total').textContent = (duo ? PRIX * 2 : PRIX) + (pack ? PACK_PHOTO : 0) + ' €';
