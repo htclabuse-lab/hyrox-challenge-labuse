@@ -140,7 +140,7 @@
     <div class="info">
       <h3 class="titre">Tenue complète obligatoire</h3>
       <p>Chaque athlète reçoit sa <strong>tenue complète DromFit</strong> (un haut + un short), <strong>d'une valeur de plus de 70 €</strong> (prix public DromFit), personnalisée et commandée sur mesure. Tu choisis tes modèles et tes tailles dans le formulaire.</p>
-      <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>.</p>
+      <p><strong>La tenue est obligatoire</strong> : elle est comprise dans le prix de l'inscription, ne peut pas être retirée, et <strong>doit être portée le jour de la finale</strong>. Seule exception : <strong>les hommes peuvent courir sans le haut</strong>. Le short, lui, reste obligatoire.</p>
       <div id="galerie"></div>
       <p class="note"><strong>La tenue ne peut pas être échangée.</strong> Elle est commandée spécialement à tes tailles : vérifie bien le guide des tailles (sous chaque modèle) avant de choisir.</p>
     </div>
@@ -387,6 +387,7 @@
       return `<div class="piece" id="${p}_${piece}_bloc">
         <div class="piece-titre">${piece === 'haut' ? 'Haut' : 'Short'}${modeles.length > 1 ? ' : choisis ton modèle' : ''}</div>
         <div class="modeles">${cartes}</div>
+        ${piece === 'haut' && val(p + '_coupe') === 'Homme' ? '<div class="encadre">Tu peux courir sans le haut le jour de la finale, mais <strong>choisis quand même ton modèle et ta taille</strong> : il est compris dans ta tenue.</div>' : ''}
         <details class="guide" style="margin:0 0 10px;"><summary>Guide des tailles ${piece === 'haut' ? 'du haut' : 'du short'}</summary><div style="margin-top:8px;">${GUIDE[val(p + '_coupe')][piece]}</div><p style="font-size:12px;color:var(--texte2);margin-top:6px;">Source : guide des tailles DromFit. Mesure-toi avant de choisir.</p></details>
         <div class="field"><label>Taille du ${piece === 'haut' ? 'haut' : 'short'}</label><select id="${p}_${piece}_taille"><option value="">—</option></select></div>
       </div>`;
