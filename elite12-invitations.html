@@ -116,8 +116,9 @@
     } catch (e) { alert(e.message); }
   }
 
-  function coches() { return [...document.querySelectorAll('.coche:checked')].map(c => liste[c.dataset.i].email); }
-  function majCompte() { document.getElementById('nb-coches').textContent = coches().length + ' athlète(s) coché(s)'; }
+  // Duos avec une seule adresse pour deux : un seul mail.
+  function coches() { return [...new Set([...document.querySelectorAll('.coche:checked')].map(c => liste[c.dataset.i].email))]; }
+  function majCompte() { document.getElementById('nb-coches').textContent = coches().length + ' mail(s) à envoyer'; }
   function toutCocher(v) { document.querySelectorAll('.coche').forEach(c => c.checked = v); majCompte(); }
   function journal(t) { const j = document.getElementById('journal'); j.textContent += t + '\n'; j.scrollTop = j.scrollHeight; }
 

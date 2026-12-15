@@ -76,11 +76,14 @@ async function athleteQualifie(db, email) {
   const { data: rows } = await db.from('Inscriptions').select(COLONNES)
     .or(`email.ilike.${motif},co1_email.ilike.${motif}`)
     .order('id', { ascending: false }).limit(30);
-  if (!rows || !rows.length) return null;
-  const fiches = rows.map(r => {
+  // Adresses retrouvées hors inscriptions (table privée, voir sql/elite12-contacts.sql).
+  const { data: contacts } = await db.from('elite12_contacts').select('membre,email').ilike('email', motif);
+  if (!(rows || []).length && !(contacts || []).length) return null;
+  const fiches = (rows || []).map(r => {
     const equipier = String(r.email || '').toLowerCase() !== email;
     return { r, moi: equipier ? equipierDe(r) : titulaireDe(r), autre: equipier ? titulaireDe(r) : equipierDe(r) };
   });
+  for (const c of contacts || []) fiches.push({ r: {}, moi: { ...decoupe(c.membre), email: c.email }, autre: { prenom: '', nom: '', email: '', tel: '', dob: '', coupe: '' } });
   const quals = [];
   for (const f of fiches) {
     for (const q of qualificationsDe(f.moi.nom, f.moi.prenom)) {
@@ -98,8 +101,9 @@ function versPage(trouve, categorieVoulue) {
   let a2 = null;
   if (CATEGORIES[q.categorie].duo) {
     // L'équipier qualifié : l'autre membre de l'équipe dans la liste.
-    const cleMoi = normNom(`${moi.nom} ${moi.prenom}`);
-    const autreNom = q.membres.find(m => normNom(m) !== cleMoi);
+    // Le même athlète peut être écrit différemment d'une fiche à l'autre (Elisabeth / Elizabeth).
+    const mesNoms = fiches.map(f => normNom(`${f.moi.nom} ${f.moi.prenom}`));
+    const autreNom = q.membres.find(m => !mesNoms.includes(normNom(m)));
     if (autreNom) {
       const f = fiches.find(x => normNom(`${x.autre.nom} ${x.autre.prenom}`) === normNom(autreNom));
       a2 = f ? f.autre : decoupe(autreNom);
@@ -117,7 +121,9 @@ async function preRemplissage(db, q, res) {
   if (q.k) {
     const lien = lireLienPerso(q.k);
     if (!lien) return res.status(404).json({ error: 'Lien invalide.' });
-    const { data: r } = await db.from('Inscriptions').select('email,co1_email').eq('id', lien.id).single();
+    const { data: r } = await (lien.contact
+      ? db.from('elite12_contacts').select('email').eq('id', lien.id).single()
+      : db.from('Inscriptions').select('email,co1_email').eq('id', lien.id).single());
     const e = r && (lien.equipier ? r.co1_email : r.email);
     if (!e) return res.status(404).json({ error: 'Lien invalide.' });
     email = String(e).trim().toLowerCase();

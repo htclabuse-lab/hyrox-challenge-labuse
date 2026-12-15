@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, CATEGORIES, lienPerso, mailInvitation, envoyerMail } from '../lib/elite12.js';
+import { CATEGORIE, CATEGORIES, lienPerso, lienContact, mailInvitation, envoyerMail } from '../lib/elite12.js';
 import { QUALIFIES, normNom } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -38,12 +38,15 @@ async function qualifies(db) {
   const fiches = await toutesLesFiches(db);
   const parNom = new Map();   // nom normalisé → [{ id, equipier, email, prenom }]
   const inscrits = new Set(); // noms normalisés déjà inscrits (payés) à l'ELITE 12
+  const emailsInscrits = new Set();
+  const { data: contacts } = await db.from('elite12_contacts').select('id,membre,email');
+  const contactDe = new Map((contacts || []).map(c => [normNom(c.membre), c]));
   const ajoute = (cle, v) => { if (!parNom.has(cle)) parNom.set(cle, []); parNom.get(cle).push(v); };
   for (const r of fiches) {
     const titulaire = normNom(`${r.nom || ''} ${r.prenom || ''}`);
     const equipier = r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null;
     if (r.categorie === CATEGORIE) {
-      if (r.statut_paiement === 'paye') { inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
+      if (r.statut_paiement === 'paye') { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
       continue;
     }
     if (emailValide(r.email)) ajoute(titulaire, { id: r.id, equipier: false, email: r.email.trim().toLowerCase(), prenom: r.prenom || '' });
@@ -57,21 +60,35 @@ async function qualifies(db) {
       if (!personnes.has(cle)) {
         const trouves = (parNom.get(cle) || []).sort((a, b) => b.id - a.id);
         const f = trouves[0] || null; // fiche la plus récente
+        const c = f ? null : contactDe.get(cle) || null; // adresse retrouvée hors inscriptions
         const motsPrenom = membre.split(' ').filter(w => w !== w.toUpperCase());
         personnes.set(cle, {
           membre,
           prenom: (f && f.prenom) || motsPrenom.join(' '),
-          email: f ? f.email : null,
-          lien: f ? lienPerso(f.id, f.equipier) : null,
+          email: f ? f.email : c ? c.email.trim().toLowerCase() : null,
+          lien: f ? lienPerso(f.id, f.equipier) : c ? lienContact(c.id) : null,
+          contact: !!c,
           deja_inscrit: inscrits.has(cle),
           duo: false,
           quals: [],
         });
       }
       const p = personnes.get(cle);
-      p.quals.push({ categorie, rang, temps, edition, equipe });
+      p.quals.push({ categorie, rang, temps, edition, equipe, membres });
       if (CATEGORIES[categorie]?.duo) p.duo = true;
     }
+  }
+  // Même personne écrite de deux façons (LAKANE Lynne / LAKANE Lynne Laetitia) : un seul mail.
+  for (const [cle, p] of personnes) {
+    if (!p.contact) continue;
+    const autre = [...personnes.values()].find(x => x !== p && !x.contact && x.email === p.email);
+    if (autre) { autre.quals.push(...p.quals); autre.duo = autre.duo || p.duo; personnes.delete(cle); }
+  }
+  for (const p of personnes.values()) {
+    if (p.email && emailsInscrits.has(p.email)) p.deja_inscrit = true;
+    // Équipiers dont on n'a pas l'adresse : le mail demande de les prévenir.
+    p.sans_email = [...new Set(p.quals.flatMap(q => q.membres))]
+      .filter(m => { const x = personnes.get(normNom(m)); return x && x !== p && !x.email; });
   }
   return [...personnes.values()];
 }
