@@ -77,6 +77,8 @@
     .btn-submit { width: 100%; padding: 17px; background: var(--jaune); color: #0D0D0D; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: 0.5px; margin-top: 1rem; font-family: inherit; text-transform: uppercase; }
     .btn-submit:hover { filter: brightness(0.92); }
     .btn-submit:disabled { background: var(--bord); color: var(--texte2); cursor: wait; }
+    .btn-submit.incomplet { background: var(--bord); color: var(--texte2); }
+    .reste { font-size: 14px; color: #cfcfcf; line-height: 1.55; margin-top: 10px; }
     .success { text-align: center; padding: 2rem 1.2rem; }
     .success h2 { font-size: 34px; margin-bottom: 10px; }
     .success p { color: #cfcfcf; font-size: 15px; line-height: 1.6; }
@@ -219,6 +221,7 @@
 
       <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
       <button class="btn-submit" id="btn" onclick="envoyer()">Valider et passer au paiement</button>
+      <div class="reste" id="reste"></div>
       <div class="error" id="err"></div>
     </div>
   </div>
@@ -310,6 +313,7 @@
     document.getElementById('txt-pack-remb').style.display = pack ? '' : 'none';
     document.getElementById('recap-txt').textContent = `ELITE 12 · ${choix[1]}` + (duo ? ' (2 athlètes)' : '') + (pack ? ' + pack photo' : '');
     document.getElementById('recap-total').textContent = (duo ? PRIX * 2 : PRIX) + (pack ? PACK_PHOTO : 0) + ' €';
+    majBouton();
   }
 
   // Pré-remplissage : lien perso (?k=…) reçu par mail, ou email tapé sur la page.
@@ -332,6 +336,7 @@
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
     b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Tu as jusqu'au mardi 22 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
+    majBouton();
     document.getElementById('bloc-retrouver').style.display = 'none';
     // Retour en haut de la page : l'athlète relit tout (principe, tenue) avant ses infos.
     window.scrollTo(0, 0); setTimeout(() => window.scrollTo(0, 0), 150);
@@ -386,7 +391,7 @@
         <div class="field"><label>Taille du ${piece === 'haut' ? 'haut' : 'short'}</label><select id="${p}_${piece}_taille"><option value="">—</option></select></div>
       </div>`;
     }).join('');
-    majTaillesPiece(p, 'haut'); majTaillesPiece(p, 'short');
+    majTaillesPiece(p, 'haut'); majTaillesPiece(p, 'short'); majBouton();
   }
   // Guide des tailles DromFit (le même pour tous les modèles d'une coupe), affiché sous chaque pièce.
   const GUIDE = {"Femme": {"haut": "<table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr> <tr><td>Tour de poitrine (cm)</td><td>77-82</td><td>83-88</td><td>89-94</td><td>95-100</td><td>101-105</td></tr> <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr> <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>112-117</td></tr></table>", "short": "<table><tr><th>Taille</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th></tr> <tr><td>Tour de taille (cm)</td><td>60-67</td><td>68-73</td><td>74-80</td><td>81-88</td><td>89-95</td></tr> <tr><td>Tour de hanches (cm)</td><td>84-91</td><td>92-98</td><td>99-105</td><td>106-112</td><td>113-117</td></tr></table>"}, "Homme": {"haut": "<table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr> <tr><td>Tour de poitrine (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr> <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr> <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>", "short": "<table><tr><th>Taille</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr> <tr><td>Tour de taille (cm)</td><td>74-80</td><td>81-90</td><td>91-100</td><td>101-107</td><td>108-114</td></tr> <tr><td>Tour de hanches (cm)</td><td>90-97</td><td>98-104</td><td>105-111</td><td>112-118</td><td>119-125</td></tr></table>"}};
@@ -428,6 +433,41 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'elite12.png'; a.click();
   }
 
+  // Tout ce qui manque encore pour valider : [{ el, txt }], dans l'ordre de la page.
+  function infosManquantes() {
+    if (!choix) return [];
+    const duo = choix[2], l = [], el = id => document.getElementById(id);
+    const NOMS = { prenom: 'prénom', nom: 'nom', email: 'email', tel: 'téléphone', dob: 'date de naissance' };
+    (duo ? ['a1', 'a2'] : ['a1']).forEach(p => {
+      const qui = duo ? (p === 'a1' ? ' (athlète 1)' : ' (athlète 2)') : '';
+      Object.keys(NOMS).forEach(c => {
+        const v = val(p + '_' + c);
+        if (!v) l.push({ el: el(p + '_' + c), txt: NOMS[c] + qui });
+        else if (c === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) l.push({ el: el(p + '_email'), txt: 'email valide' + qui });
+      });
+      if (!val(p + '_coupe') || !el(p + '_haut_bloc')) { l.push({ el: el(p + '_coupe'), txt: 'tenue' + qui }); return; }
+      ['haut', 'short'].forEach(piece => {
+        if (!modeleChoisi(p, piece)) l.push({ el: el(`${p}_${piece}_bloc`), txt: `modèle du ${piece}${qui}` });
+        else if (!val(`${p}_${piece}_taille`)) l.push({ el: el(`${p}_${piece}_taille`), txt: `taille du ${piece}${qui}` });
+      });
+    });
+    if (['urg_prenom', 'urg_nom', 'urg_tel'].some(id => !val(id))) l.push({ el: el(['urg_prenom', 'urg_nom', 'urg_tel'].find(id => !val(id))), txt: "contact d'urgence" });
+    const cases = ['tenue_sur_mesure', 'sante', 'non_remboursable'].filter(id => !el(id).checked);
+    cases.forEach((id, i) => l.push({ el: el(id).closest('label'), txt: i ? '' : (cases.length > 1 ? 'conditions à cocher' : 'condition à cocher') }));
+    return l;
+  }
+  // Bouton gris tant que tout n'est pas rempli, avec la liste de ce qui manque dessous.
+  function majBouton() {
+    if (!choix) return;
+    const m = infosManquantes(), t = m.map(x => x.txt).filter(Boolean);
+    document.getElementById('btn').classList.toggle('incomplet', m.length > 0);
+    document.getElementById('reste').textContent = t.length ? 'Il manque encore : ' + t.join(', ') + '.' : '';
+  }
+  ['input', 'change'].forEach(ev => document.getElementById('form-card').addEventListener(ev, e => {
+    const b = e.target.closest('.manquant'); if (b) b.classList.remove('manquant');
+    err(''); majBouton();
+  }));
+
   async function envoyer() {
     err('');
     if (!choix) return err('Choisis ta catégorie.');
@@ -437,25 +477,18 @@
     const f = { categorie: choix[0] };
     ids.forEach(id => { const e = document.getElementById(id); f[id] = e ? e.value.trim() : ''; });
     // Modèles choisis (cartes avec photo)
-    const tenueIds = [];
-    ['a1'].concat(duo ? ['a2'] : []).forEach(p => ['haut', 'short'].forEach(piece => { f[`${p}_${piece}`] = modeleChoisi(p, piece); tenueIds.push([p, piece]); }));
+    ['a1'].concat(duo ? ['a2'] : []).forEach(p => ['haut', 'short'].forEach(piece => { f[`${p}_${piece}`] = modeleChoisi(p, piece); }));
     f.pack_photo = document.getElementById('pack_photo').checked;
     f.sante = document.getElementById('sante').checked;
     f.tenue_sur_mesure = document.getElementById('tenue_sur_mesure').checked;
     f.non_remboursable = document.getElementById('non_remboursable').checked;
 
     document.querySelectorAll('.manquant').forEach(e => e.classList.remove('manquant'));
-    let manque = ids.filter(id => !f[id]).map(id => { const e = document.getElementById(id) || document.getElementById(id.slice(0, 2) + '_coupe'); e.classList.add('manquant'); return id; }).length > 0;
-    tenueIds.forEach(([p, piece]) => { if (!f[`${p}_${piece}`]) { const e = document.getElementById(`${p}_${piece}_bloc`) || document.getElementById(p + '_coupe'); e.classList.add('manquant'); manque = true; } });
-    ['a1_email', 'a2_email'].forEach(id => {
-      if (f[id] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f[id])) { document.getElementById(id).classList.add('manquant'); manque = true; }
-    });
-    ['sante', 'tenue_sur_mesure', 'non_remboursable'].forEach(id => {
-      if (!f[id]) { document.getElementById(id).closest('label').classList.add('manquant'); manque = true; }
-    });
-    if (manque) {
-      err('Il manque des informations : elles sont entourées en blanc.');
-      document.querySelector('.manquant').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const manque = infosManquantes();
+    if (manque.length) {
+      manque.forEach(m => m.el.classList.add('manquant'));
+      majBouton();
+      manque[0].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
