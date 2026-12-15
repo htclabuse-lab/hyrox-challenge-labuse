@@ -204,12 +204,17 @@
       </div>
       <div class="field"><label>Téléphone</label><input id="urg_tel" type="tel"></div>
 
+      <div class="section-divider">Pack photo (en option)</div>
+      <div class="checkboxes">
+        <label><input type="checkbox" id="pack_photo" onchange="majTotal()"> <span><strong>Ajouter le pack photo : + 20 €<span id="txt-pack-duo"></span></strong><br><strong>10 photos garanties, ou le pack est remboursé.</strong></span></label>
+      </div>
+
       <div class="section-divider">Conditions</div>
       <div class="encadre"><strong>Tenue personnalisée, commandée sur mesure pour toi.</strong> Vérifie tes tailles avec le guide des tailles DromFit (sous chaque modèle). <strong>Aucun échange ni retour possible</strong> : tu es responsable des tailles choisies.</div>
       <div class="checkboxes">
         <label><input type="checkbox" id="tenue_sur_mesure"> <span id="txt-tenue">J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.</span></label>
         <label><input type="checkbox" id="sante"> <span id="txt-sante">J'atteste être en bonne santé et apte à la pratique sportive intensive.</span></label>
-        <label><input type="checkbox" id="non_remboursable"> <span>J'ai compris que l'inscription est <strong>ferme et non remboursable</strong>.</span></label>
+        <label><input type="checkbox" id="non_remboursable"> <span>J'ai compris que l'inscription est <strong>ferme et non remboursable</strong><span id="txt-pack-remb" style="display:none;"> (sauf le pack photo, s'il y a moins de 10 photos)</span>.</span></label>
       </div>
 
       <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
@@ -223,6 +228,7 @@
 
 <script>
   const PRIX = 89; // € par athlète, tenue incluse (doit rester égal à PRIX dans lib/elite12.js)
+  const PACK_PHOTO = 20; // € par inscription, solo ou duo (doit rester égal à PACK_PHOTO_PRIX dans lib/elite12.js)
   const CATEGORIES = [
     ['solo-rx-h', 'Solo RX Hommes', false], ['solo-rx-f', 'Solo RX Femmes', false],
     ['solo-scaled-h', 'Solo Scaled Hommes', false], ['solo-scaled-f', 'Solo Scaled Femmes', false],
@@ -292,9 +298,16 @@
     document.getElementById('txt-tenue').innerHTML = duo
       ? "Nous avons vérifié nos tailles avec le guide et nous acceptons qu'<strong>aucun échange ne soit possible</strong>."
       : "J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.";
-    document.getElementById('recap-txt').textContent = `ELITE 12 · ${choix[1]}` + (duo ? ' (2 athlètes)' : '');
-    document.getElementById('recap-total').textContent = (duo ? PRIX * 2 : PRIX) + ' €';
+    majTotal();
     if (!sansDefilement) document.getElementById('form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function majTotal() {
+    const duo = choix[2], pack = document.getElementById('pack_photo').checked;
+    document.getElementById('txt-pack-duo').textContent = duo ? ' pour le duo' : '';
+    document.getElementById('txt-pack-remb').style.display = pack ? '' : 'none';
+    document.getElementById('recap-txt').textContent = `ELITE 12 · ${choix[1]}` + (duo ? ' (2 athlètes)' : '') + (pack ? ' + pack photo' : '');
+    document.getElementById('recap-total').textContent = (duo ? PRIX * 2 : PRIX) + (pack ? PACK_PHOTO : 0) + ' €';
   }
 
   // Pré-remplissage : lien perso (?k=…) reçu par mail, ou email tapé sur la page.
@@ -424,6 +437,7 @@
     // Modèles choisis (cartes avec photo)
     const tenueIds = [];
     ['a1'].concat(duo ? ['a2'] : []).forEach(p => ['haut', 'short'].forEach(piece => { f[`${p}_${piece}`] = modeleChoisi(p, piece); tenueIds.push([p, piece]); }));
+    f.pack_photo = document.getElementById('pack_photo').checked;
     f.sante = document.getElementById('sante').checked;
     f.tenue_sur_mesure = document.getElementById('tenue_sur_mesure').checked;
     f.non_remboursable = document.getElementById('non_remboursable').checked;
@@ -438,7 +452,7 @@
       if (!f[id]) { document.getElementById(id).closest('label').classList.add('manquant'); manque = true; }
     });
     if (manque) {
-      err('Il manque des informations : elles sont entourées en rouge.');
+      err('Il manque des informations : elles sont entourées en blanc.');
       document.querySelector('.manquant').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }

@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE } from '../lib/elite12.js';
+import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN } from '../lib/elite12.js';
 import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -182,6 +182,7 @@ export default async function handler(req, res) {
   if (b.non_remboursable !== true) return res.status(400).json({ error: "Il faut accepter que l'inscription n'est pas remboursable." });
 
   const nb = cat.duo ? 2 : 1;
+  const pack = b.pack_photo === true; // option, un seul pack par inscription (solo ou duo)
   try {
     // Réservé aux qualifiés : l'email de l'athlète 1 doit être celui d'un qualifié de cette catégorie.
     if (/[%*,()\\]/.test(a1.email)) return res.status(400).json({ error: 'Email invalide.' });
@@ -217,7 +218,7 @@ export default async function handler(req, res) {
 
     const fiche = {
       nom: a1.nom, prenom: a1.prenom, email: a1.email, telephone: a1.tel, date_naissance: a1.dob, genre: a1.coupe,
-      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb, statut_paiement: 'en_attente',
+      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb + (pack ? PACK_PHOTO_PRIX : 0), pack_photo: pack, statut_paiement: 'en_attente',
       tshirt_coupe: a1.coupe, tenue: a2 ? `${a1.prenom} : ${a1.tenue} | ${a2.prenom} : ${a2.tenue}` : a1.tenue,
       ...(a2 ? { co1_prenom: a2.prenom, co1_nom: a2.nom, co1_email: a2.email, co1_date_naissance: a2.dob,
         co1_tshirt: a2.coupe } : {}),
@@ -247,10 +248,13 @@ export default async function handler(req, res) {
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // 30 min (minimum Stripe)
       customer_email: a1.email,
       client_reference_id: String(id),
-      metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: cat.label, athletes: qui, tenue: String(fiche.tenue).slice(0, 480) },
+      metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: cat.label, athletes: qui, pack_photo: pack ? 'oui' : 'non', tenue: String(fiche.tenue).slice(0, 480) },
       line_items: [{ quantity: nb, price_data: { currency: 'eur', unit_amount: PRIX * 100,
         product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
-          description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } }],
+          description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } },
+        ...(pack ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: PACK_PHOTO_PRIX * 100,
+          product_data: { name: `Pack photo${cat.duo ? ' (pour le duo)' : ''}`,
+            description: `${PACK_PHOTO_MIN} photos garanties, ou le pack est remboursé` } } }] : [])],
       success_url: `${origin}/elite12-inscription.html?succes=1&s={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/elite12-inscription.html?annule=1`,
     });
