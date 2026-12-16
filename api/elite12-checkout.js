@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
 import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN } from '../lib/elite12.js';
-import { qualificationsDe, normNom } from '../lib/elite12-qualifies.js';
+import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
 // Inscription ELITE 12 — Grande Finale (page elite12-inscription.html).
@@ -195,6 +195,18 @@ export default async function handler(req, res) {
     const trouve = await athleteQualifie(db, a1.email);
     if (!trouve || !trouve.quals.some(q => q.categorie === b.categorie)) {
       return res.status(403).json({ error: `L'ELITE 12 est réservée aux qualifiés : cet email ne correspond pas à un athlète qualifié en ${cat.label}. Une erreur ? Écris-nous à htclabuse@gmail.com.` });
+    }
+    // Duo : même équipe que celle qui s'est qualifiée, pas de changement de partenaire.
+    if (a2) {
+      const nom2 = `${a2.nom} ${a2.prenom}`;
+      // Toutes ses équipes qualifiées dans la catégorie. Équipier inconnu dans la liste (PANECHOU, HC #2) : on ne bloque pas.
+      const equipes = trouve.fiches.flatMap(f => qualificationsDe(f.moi.nom, f.moi.prenom)
+        .filter(q => q.categorie === b.categorie)
+        .map(q => ({ membres: q.membres, autres: q.membres.filter(m => normNom(m) !== normNom(`${f.moi.nom} ${f.moi.prenom}`)) })));
+      if (!equipes.some(e => !e.autres.length || e.autres.some(m => memeAthlete(m, nom2)))) {
+        const duos = [...new Set(equipes.map(e => e.membres.join(' + ')))].join(' ou ');
+        return res.status(403).json({ error: `Le duo doit être celui qui s'est qualifié : ${duos}. On ne peut pas changer de partenaire. Une erreur ? Écris-nous à htclabuse@gmail.com.` });
+      }
     }
     // Déjà inscrit et payé ? Pas de doublon. On regarde titulaire ET équipier des
     // inscriptions payées : en duo, les deux reçoivent l'invitation et le second
