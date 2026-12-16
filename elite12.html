@@ -123,6 +123,8 @@ function teamKey(r) {
   if (r.solo) return 'solo|' + norm(r.nom);
   if (r.membres) {
     const members = r.membres.split('/').map(m => normMember(m)).filter(Boolean).sort();
+    // HC #2 : équipière non saisie, même duo qu'au HC #1
+    if (members.join('+') === 'panechou clemence') members.unshift('blanchard elisabeth');
     return 'team|' + members.join('+');
   }
   return 'name|' + norm(r.nom);
