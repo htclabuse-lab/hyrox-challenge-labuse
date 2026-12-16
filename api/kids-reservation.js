@@ -77,14 +77,18 @@ export default async function handler(req, res) {
 
   try {
     // Toutes les fiches payées : les abonnés occupent une place d'office.
+    // Les fiches « essai » viennent avec, mais ne comptent nulle part : elles
+    // gardent la trace d'un enfant venu essayer sans lui réserver de place.
     const { data: payes, error: e1 } = await db.from('Inscriptions')
       .select('id,co1_prenom,co1_nom,co1_date_naissance,prenom,nom,email,telephone,groupe,nom_equipe,seances_restantes,statut_paiement,niveau')
-      .eq('categorie', CATEGORIE_INSCRIPTION).eq('statut_paiement', 'payé');
+      .eq('categorie', CATEGORIE_INSCRIPTION).in('statut_paiement', ['payé', 'essai']);
     if (e1) return res.status(500).json({ error: e1.message });
+
+    const estEssai = r => r.statut_paiement === 'essai';
 
     const abonnesParGroupe = {};
     for (const k of Object.keys(GROUPES)) {
-      abonnesParGroupe[k] = payes.filter(r => r.nom_equipe !== FORMULE_CARNET && groupeDe(r) === k).length;
+      abonnesParGroupe[k] = payes.filter(r => !estEssai(r) && r.nom_equipe !== FORMULE_CARNET && groupeDe(r) === k).length;
     }
 
     const samedis = prochainsSamedis();
@@ -93,7 +97,7 @@ export default async function handler(req, res) {
     if (e2) return res.status(500).json({ error: e2.message });
 
     const carnetDe = {};
-    payes.filter(r => r.nom_equipe === FORMULE_CARNET).forEach(r => { carnetDe[r.id] = r; });
+    payes.filter(r => !estEssai(r) && r.nom_equipe === FORMULE_CARNET).forEach(r => { carnetDe[r.id] = r; });
 
     // Places restantes par samedi et par groupe.
     function restantes(date, groupe) {
@@ -127,9 +131,9 @@ export default async function handler(req, res) {
         const groupe = (b.groupe === 'petits' || b.groupe === 'grands') ? b.groupe : 'petits';
         if (!prenom) return res.status(400).json({ error: "Indique au moins le prénom de l'enfant." });
         const { data: cree, error: eC } = await db.from('Inscriptions').insert({
-          categorie: CATEGORIE_INSCRIPTION, prix: 0, statut_paiement: 'payé', nom_equipe: 'Abonnement',
+          categorie: CATEGORIE_INSCRIPTION, prix: 0, statut_paiement: 'essai', nom_equipe: 'Abonnement',
           co1_prenom: prenom, co1_nom: nom, groupe, sante_declaree: false,
-          niveau: 'ajout_appel:' + date + " — ajouté pendant le cours, fiche à compléter",
+          niveau: 'seance_essai:' + date + " — ajouté pendant le cours, fiche à compléter",
         }).select('id').single();
         if (eC) return res.status(500).json({ error: eC.message });
         const { error: eP } = await db.from(TABLE).insert({ inscription_id: cree.id, date_seance: date, present: true });
@@ -171,13 +175,14 @@ export default async function handler(req, res) {
       (duJour || []).forEach(x => { etat[x.inscription_id] = x; });
 
       const liste = payes
-        .filter(r => r.nom_equipe !== FORMULE_CARNET || etat[r.id] !== undefined)
+        .filter(r => (r.nom_equipe !== FORMULE_CARNET && !estEssai(r)) || etat[r.id] !== undefined)
         .map(r => ({
           id: r.id,
           enfant: `${(r.co1_prenom || '').trim()} ${(r.co1_nom || '').trim()}`.trim(),
           naissance: r.co1_date_naissance,
           groupe: groupeDe(r),
-          carnet: r.nom_equipe === FORMULE_CARNET,
+          carnet: !estEssai(r) && r.nom_equipe === FORMULE_CARNET,
+          essai: estEssai(r),
           seances_restantes: r.seances_restantes,
           parent: `${(r.prenom || '').trim()} ${(r.nom || '').trim()}`.trim(),
           telephone: r.telephone,
