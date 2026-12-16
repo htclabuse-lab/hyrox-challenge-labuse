@@ -32,6 +32,11 @@ import { createClient } from '@supabase/supabase-js';
 //     salle en travaux, pas de cours d'ici fin septembre, reprise le samedi
 //     3 octobre, et rien n'est prélevé pour septembre.
 //
+// 10. modes 'regul' et 'reinscription' (mot de passe JUGES_PASSWORD requis) —
+//     après un prélèvement échoué, deux envois distincts et volontairement
+//     séparés : régler les mois dus (`lien_paiement`), puis refaire
+//     l'inscription pour que l'abonnement reparte.
+//
 //  9. mode 'vacances' (mot de passe JUGES_PASSWORD requis) — pause de fin
 //     d'année : dernier cours le 19 décembre, rien les 26/12 et 02/01,
 //     reprise le 9 janvier.
@@ -424,6 +429,39 @@ function mailVacances(rows) {
   return { subject: 'Training Kids — pause pendant les vacances', html: enveloppe('Pause pendant les vacances', corps) };
 }
 
+// Règlement des mois dus, via un lien de paiement créé à la main dans Stripe.
+function mailRegul(rows, lien) {
+  const r0 = rows[0];
+  const parent = esc((r0.prenom || '').trim()) || 'à vous';
+  const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant').join(' et ');
+  const corps = `
+<p>Salut ${parent},</p>
+<p>Comme convenu, voici de quoi régler les deux mois en attente pour ${enfants}.</p>
+<p>Le prélèvement du 1er novembre n'est pas passé et Stripe a mis fin à l'abonnement automatiquement. Novembre et décembre n'ont donc pas été prélevés, alors que ${enfants} a suivi les cours.</p>
+<p><a href="${lien}" style="display:inline-block;background:#A6D402;color:#0a0a0a;font-weight:800;padding:12px 20px;border-radius:8px;text-decoration:none;margin:8px 0;">💳 Régler les 60 € (novembre et décembre)</a><br>
+<span style="font-size:12px;color:#888;">Si le bouton ne marche pas :<br><a href="${lien}" style="color:#A6D402;">${lien}</a></span></p>
+<p>Octobre était bien réglé, et l'abonnement de Maelys n'est pas concerné.</p>
+<p>Merci à toi,</p>`;
+  return { subject: 'Training Kids — régularisation de novembre et décembre', html: enveloppe('Régularisation de novembre et décembre', corps) };
+}
+
+// Relance de l'inscription : payer les mois dus ne recrée pas l'abonnement.
+function mailReinscription(rows) {
+  const r0 = rows[0];
+  const parent = esc((r0.prenom || '').trim()) || 'à vous';
+  const enfants = rows.map(r => esc((r.co1_prenom || '').trim()) || 'votre enfant').join(' et ');
+  const corps = `
+<p>Salut ${parent},</p>
+<p>Deuxième point, indépendant du règlement : <strong>l'abonnement de ${enfants} n'existe plus.</strong> Stripe l'a supprimé après l'échec du prélèvement, et le paiement des mois en retard ne le relance pas.</p>
+<p>Pour qu'il reparte, il faut refaire l'inscription avec une carte à jour :<br>
+<a href="${PAGE_INSCRIPTION}" style="display:inline-block;background:#A6D402;color:#0a0a0a;font-weight:800;padding:12px 20px;border-radius:8px;text-decoration:none;margin:8px 0;">👉 Refaire l'inscription</a><br>
+<span style="font-size:12px;color:#888;">Si le bouton ne marche pas :<br><a href="${PAGE_INSCRIPTION}" style="color:#A6D402;">${PAGE_INSCRIPTION}</a></span></p>
+<p>Rien n'est prélevé le jour de l'inscription. Le premier prélèvement tombera le <strong>1er janvier</strong>, puis tous les 1ers du mois. Mêmes conditions qu'avant : 30 €/mois, sans engagement de durée.</p>
+<p>Sans cette réinscription, ${enfants} n'est plus comptée dans l'effectif à la reprise du <strong>samedi 9 janvier</strong>.</p>
+<p>À très vite,</p>`;
+  return { subject: `Training Kids — remettre l'abonnement de ${enfants} en place`, html: enveloppe("Remettre l'abonnement en place", corps) };
+}
+
 async function envoyer(resendKey, to, { subject, html }) {
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -444,7 +482,7 @@ export default async function handler(req, res) {
   const db = createClient(SUPABASE_URL, serviceKey);
 
   const body = req.body || {};
-  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : body.mode === 'carnet_debloque' ? 'carnet_debloque' : body.mode === 'vacances' ? 'vacances' : 'auto';
+  const mode = body.mode === 'lancement' ? 'lancement' : body.mode === 'ouverture' ? 'ouverture' : body.mode === 'travaux' ? 'travaux' : body.mode === 'rappel' ? 'rappel' : body.mode === 'carnet' ? 'carnet' : body.mode === 'essai' ? 'essai' : body.mode === 'pascours' ? 'pascours' : body.mode === 'impaye' ? 'impaye' : body.mode === 'apres_essai' ? 'apres_essai' : body.mode === 'carnet_debloque' ? 'carnet_debloque' : body.mode === 'vacances' ? 'vacances' : body.mode === 'regul' ? 'regul' : body.mode === 'reinscription' ? 'reinscription' : 'auto';
 
   try {
     // ------------------------------------------------------------ mode auto
@@ -473,15 +511,15 @@ export default async function handler(req, res) {
     if (ids.length === 0) return res.status(400).json({ error: 'ids requis (liste explicite, non vide)' });
     const dryRun = body.dry_run === true || body.dry_run === 1 || body.dry_run === '1';
 
-    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
+    const categorieAttendue = (mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances' || mode === 'regul' || mode === 'reinscription') ? CATEGORIE_KIDS_INSCRIPTION : CATEGORIE_KIDS;
     // Lien de paiement Stripe du mois dû, fourni par l'orga (mode 'impaye').
     const lienPaiement = String(body.lien_paiement || '').trim();
-    if (mode === 'impaye' && !/^https:\/\//.test(lienPaiement)) return res.status(400).json({ error: 'lien_paiement requis (https://…)' });
+    if ((mode === 'impaye' || mode === 'regul') && !/^https:\/\//.test(lienPaiement)) return res.status(400).json({ error: 'lien_paiement requis (https://…)' });
     const { data: rows, error } = await db.from('Inscriptions').select('*').in('id', ids).eq('categorie', categorieAttendue);
     if (error) return res.status(500).json({ error: error.message });
 
     const resultats = [];
-    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances') {
+    if (mode === 'ouverture' || mode === 'travaux' || mode === 'rappel' || mode === 'carnet' || mode === 'essai' || mode === 'pascours' || mode === 'impaye' || mode === 'apres_essai' || mode === 'carnet_debloque' || mode === 'vacances' || mode === 'regul' || mode === 'reinscription') {
       // Un mail par parent : regroupe les fiches par email (fratrie)
       const parEmail = new Map();
       for (const r of rows) {
@@ -500,7 +538,9 @@ export default async function handler(req, res) {
           : mode === 'impaye' ? mailImpaye(grp, lienPaiement)
           : mode === 'apres_essai' ? mailApresEssai(grp)
           : mode === 'carnet_debloque' ? mailCarnetDebloque(grp)
-          : mode === 'vacances' ? mailVacances(grp) : mailOuverture(grp);
+          : mode === 'vacances' ? mailVacances(grp)
+          : mode === 'regul' ? mailRegul(grp, lienPaiement)
+          : mode === 'reinscription' ? mailReinscription(grp) : mailOuverture(grp);
         const ids = grp.map(r => r.id), enfants = grp.map(r => r.co1_prenom);
         if (!emailValide(to)) { resultats.push({ ids, skipped: 'email invalide' }); continue; }
         if (dryRun) { resultats.push({ ids, to, enfants, subject: m.subject, dry_run: true }); continue; }
