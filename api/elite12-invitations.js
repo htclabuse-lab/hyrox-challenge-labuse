@@ -1,6 +1,7 @@
+import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, CATEGORIES, lienPerso, lienContact, mailInvitation, envoyerMail } from '../lib/elite12.js';
+import { CATEGORIE, CATEGORIES, lienPerso, lienContact, mailInvitation, envoyerMail, prelever } from '../lib/elite12.js';
 import { QUALIFIES, normNom } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -48,7 +49,7 @@ async function qualifies(db) {
     const equipier = r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null;
     if (r.categorie === CATEGORIE) {
       if (r.statut_paiement === 'refuse') { refus.add(titulaire); if (equipier) refus.add(equipier); }
-      if (r.statut_paiement === 'paye' || r.statut_paiement === 'reserve') { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
+      if (['paye', 'reserve', 'prelevement_echoue'].includes(r.statut_paiement)) { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
       continue;
     }
     if (emailValide(r.email)) ajoute(titulaire, { id: r.id, equipier: false, email: r.email.trim().toLowerCase(), prenom: r.prenom || '' });
@@ -154,6 +155,15 @@ export default async function handler(req, res) {
         await new Promise(r => setTimeout(r, 150)); // ne pas saturer Resend
       }
       return res.status(200).json({ envoyes: resultats.filter(r => r.statut === 'envoyé').length, resultats });
+    }
+
+    // Prélèvement des cartes enregistrées (normalement fait par le cron du 20/01).
+    // Sans confirmer:'PRELEVER' : liste seulement, rien n'est débité.
+    if (body.mode === 'prelevement') {
+      const stripeKey = process.env.STRIPE_KIDS_SECRET_KEY;
+      if (!stripeKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
+      const reel = body.confirmer === 'PRELEVER';
+      return res.status(200).json({ reel, ...(await prelever(db, new Stripe(stripeKey), resendKey, { dryRun: !reel, force: !reel })) });
     }
 
     return res.status(400).json({ error: 'mode inconnu' });

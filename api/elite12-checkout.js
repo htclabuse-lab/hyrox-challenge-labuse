@@ -2,7 +2,10 @@ import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
 import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN,
-  DATE_LIMITE_PAIEMENT, lienPaiement, lirePaiement, mailReservation, envoyerMail } from '../lib/elite12.js';
+  DATE_LIMITE_PAIEMENT, lienPaiement, lirePaiement, TYPE_STRIPE_CARTE, DATE_PRELEVEMENT, DATE_PRELEVEMENT_LABEL,
+  DATE_LIMITE_APRES_ECHEC, prelever, mailReservation, envoyerMail } from '../lib/elite12.js';
+
+export const config = { maxDuration: 60 }; // prélèvement du 20/01 : une carte après l'autre
 import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -19,8 +22,12 @@ import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies
 // Duo : un seul paiement pour les deux (2 × 89 €), l'équipier est dans co1_*.
 //
 // Décision du 18/12/2026 (fêtes) : on peut aussi RÉSERVER sans payer (POST reserver: true,
-// statut 'reserve', jusqu'au 22/12), puis payer jusqu'au 20/01/2027 avec le lien
-// ?payer=p<id>.<signature> reçu par mail (GET/POST payer). « Je ne viendrai pas »
+// jusqu'au 22/12) : l'athlète enregistre sa carte sur Stripe (Checkout mode « setup », rien
+// n'est débité), le webhook passe la fiche en 'reserve', et la carte est débitée le 20/01/2027
+// (cron Vercel → GET ?prelevement=1, voir prelever() dans lib/elite12.js). Carte refusée :
+// statut 'prelevement_echoue' et mail avec le lien ?payer=p<id>.<signature> (3 jours).
+// Les 3 réservations du 18/12 au matin (avant la carte) n'ont pas de carte : elles paient
+// avec ce même lien avant le 20/01. « Je ne viendrai pas »
 // (POST refus: true depuis le lien perso) enregistre une fiche statut 'refuse'
 // pour libérer la place au repêchage. Les fiches 'refuse' ne bloquent rien.
 // ============================================================================
@@ -167,7 +174,7 @@ async function refus(db, b, res) {
   const a1 = page.a1, a2 = page.a2;
   // Déjà payé ou réservé dans cette catégorie : on ne remplace pas une inscription par un refus.
   const { data: fiches } = await db.from('Inscriptions').select('nom,prenom,co1_nom,co1_prenom,statut_paiement')
-    .eq('categorie', CATEGORIE).eq('niveau', cat.label).in('statut_paiement', ['paye', 'reserve', 'refuse']);
+    .eq('categorie', CATEGORIE).eq('niveau', cat.label).in('statut_paiement', ['paye', 'reserve', 'prelevement_echoue', 'refuse']);
   const cles = [a1, a2].filter(Boolean).map(a => normNom(`${a.nom} ${a.prenom}`));
   const deja = (fiches || []).find(r => [`${r.nom || ''} ${r.prenom || ''}`, r.co1_nom ? `${r.co1_nom} ${r.co1_prenom || ''}` : ''].map(normNom).some(c => c && cles.includes(c)));
   if (deja && deja.statut_paiement !== 'refuse') return res.status(409).json({ error: `Une inscription existe déjà en ${cat.label}${deja.statut_paiement === 'reserve' ? ' (place réservée)' : ''}. Pour l'annuler, écris-nous à htclabuse@gmail.com.` });
@@ -212,8 +219,11 @@ async function placeReservee(db, k) {
   const { data: r } = await db.from('Inscriptions').select('*').eq('id', id).eq('categorie', CATEGORIE).single();
   if (!r) return { code: 404, error: 'Lien de paiement invalide.' };
   if (r.statut_paiement === 'paye') return { code: 409, error: 'Cette place est déjà payée : tu as reçu le mail de confirmation. Une question ? Écris-nous à htclabuse@gmail.com.' };
-  if (r.statut_paiement !== 'reserve') return { code: 410, error: "Cette réservation n'est plus valable. Une question ? Écris-nous à htclabuse@gmail.com." };
-  if (Date.now() > DATE_LIMITE_PAIEMENT.getTime()) return { code: 410, error: "La date limite de paiement (20 janvier 2027) est passée : la place a été proposée au repêchage. Une question ? Écris-nous à htclabuse@gmail.com." };
+  if (r.statut_paiement !== 'reserve' && r.statut_paiement !== 'prelevement_echoue') return { code: 410, error: "Cette réservation n'est plus valable. Une question ? Écris-nous à htclabuse@gmail.com." };
+  // Carte enregistrée : à partir du 20/01 c'est le prélèvement automatique qui paie (pas de double débit).
+  if (r.statut_paiement === 'reserve' && r.stripe_customer_id && Date.now() >= DATE_PRELEVEMENT.getTime()) return { code: 409, error: `Ta carte est débitée automatiquement le ${DATE_PRELEVEMENT_LABEL} : rien à faire. Une question ? Écris-nous à htclabuse@gmail.com.` };
+  if (r.statut_paiement === 'prelevement_echoue' && Date.now() > DATE_LIMITE_APRES_ECHEC.getTime()) return { code: 410, error: "Le délai de paiement est passé : la place a été proposée au repêchage. Une question ? Écris-nous à htclabuse@gmail.com." };
+  if (r.statut_paiement === 'reserve' && Date.now() > DATE_LIMITE_PAIEMENT.getTime()) return { code: 410, error: "La date limite de paiement (20 janvier 2027) est passée : la place a été proposée au repêchage. Une question ? Écris-nous à htclabuse@gmail.com." };
   return { r };
 }
 
@@ -237,6 +247,12 @@ export default async function handler(req, res) {
         athletes: [`${r.prenom} ${r.nom}`].concat(duo ? [`${r.co1_prenom} ${r.co1_nom}`] : []),
       });
     } catch (e) { return res.status(404).json({ error: 'introuvable' }); }
+  }
+  // Cron Vercel du 20 janvier (vercel.json) : débite les cartes enregistrées.
+  // Reconnu à son en-tête Authorization: Bearer CRON_SECRET (envoyé par Vercel uniquement).
+  if (req.method === 'GET' && process.env.CRON_SECRET && req.headers.authorization === 'Bearer ' + process.env.CRON_SECRET) {
+    try { return res.status(200).json(await prelever(db, new Stripe(process.env.STRIPE_KIDS_SECRET_KEY), process.env.RESEND_API_KEY, { dryRun: false })); }
+    catch (e) { console.error('elite12 prélèvement', e); return res.status(500).json({ error: e.message }); }
   }
   if (req.method === 'GET' && (req.query || {}).payer) {
     try {
@@ -320,7 +336,7 @@ export default async function handler(req, res) {
     const depuis = new Date(Date.now() - 31 * 60 * 1000).toISOString();
     const { data: fichesElite } = await db.from('Inscriptions')
       .select('id,email,statut_paiement,created_at,nom,prenom,co1_nom,co1_prenom,niveau').eq('categorie', CATEGORIE)
-      .or(`statut_paiement.in.(paye,reserve),and(statut_paiement.eq.en_attente,created_at.gte."${depuis}")`);
+      .or(`statut_paiement.in.(paye,reserve,prelevement_echoue),and(statut_paiement.eq.en_attente,created_at.gte."${depuis}")`);
     const membresDe = r => [normNom(`${r.nom || ''} ${r.prenom || ''}`), r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null].filter(Boolean);
     const mesMembres = [a1, a2].filter(Boolean).map(a => ({ a, cle: normNom(`${a.nom} ${a.prenom}`) }));
     const enCoursDuMeme = [];
@@ -328,7 +344,7 @@ export default async function handler(req, res) {
       if (r.niveau !== cat.label) continue;
       const m = mesMembres.find(x => membresDe(r).includes(x.cle));
       if (!m) continue;
-      if (r.statut_paiement === 'reserve') {
+      if (r.statut_paiement === 'reserve' || r.statut_paiement === 'prelevement_echoue') {
         return res.status(409).json({ error: `La place de ${m.a.prenom} ${m.a.nom} en ${cat.label} est déjà réservée. Pour la payer, utilise le lien reçu par mail (« Place réservée ») ou écris-nous à htclabuse@gmail.com.` });
       }
       if (r.statut_paiement === 'paye') {
@@ -342,7 +358,7 @@ export default async function handler(req, res) {
 
     const fiche = {
       nom: a1.nom, prenom: a1.prenom, email: a1.email, telephone: a1.tel, date_naissance: a1.dob, genre: a1.coupe,
-      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb + (pack ? PACK_PHOTO_PRIX : 0), pack_photo: pack, statut_paiement: b.reserver === true ? 'reserve' : 'en_attente',
+      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb + (pack ? PACK_PHOTO_PRIX : 0), pack_photo: pack, statut_paiement: 'en_attente',
       tshirt_coupe: a1.coupe, tenue: a2 ? `${a1.prenom} : ${a1.tenue} | ${a2.prenom} : ${a2.tenue}` : a1.tenue,
       ...(a2 ? { co1_prenom: a2.prenom, co1_nom: a2.nom, co1_email: a2.email, co1_date_naissance: a2.dob,
         co1_tshirt: a2.coupe } : {}),
@@ -353,18 +369,6 @@ export default async function handler(req, res) {
     if (insErr) return res.status(500).json({ error: 'Enregistrement impossible : ' + insErr.message });
     const id = inserted.id;
 
-    // Réservation sans paiement : mail avec le lien pour payer avant le 20/01/2027.
-    if (b.reserver === true) {
-      const lien = lienPaiement(id);
-      const resendKey = process.env.RESEND_API_KEY;
-      if (resendKey) {
-        for (const to of [...new Set([a1.email, a2 && a2.email].filter(Boolean))]) {
-          try { await envoyerMail(resendKey, to, mailReservation(fiche, lien)); }
-          catch (e) { console.error('Mail réservation Elite 12 KO', to, e.message); }
-        }
-      }
-      return res.status(200).json({ reserve: true, id, payer: lien.split('?payer=')[1] });
-    }
     const stripe = new Stripe(stripeKey);
     // Même athlète qui recommence : ses anciennes sessions encore ouvertes sont fermées,
     // pour qu'il ne puisse pas payer deux fois depuis deux onglets.
@@ -372,9 +376,44 @@ export default async function handler(req, res) {
       try {
         const ouvertes = await stripe.checkout.sessions.list({ status: 'open', limit: 100, created: { gte: Math.floor(Date.now() / 1000) - 3600 } });
         for (const s of ouvertes.data) {
-          if (s.metadata?.type === TYPE_STRIPE && enCoursDuMeme.includes(parseInt(s.metadata.inscription_id, 10))) await stripe.checkout.sessions.expire(s.id);
+          if ((s.metadata?.type === TYPE_STRIPE || s.metadata?.type === TYPE_STRIPE_CARTE) && enCoursDuMeme.includes(parseInt(s.metadata.inscription_id, 10))) await stripe.checkout.sessions.expire(s.id);
         }
       } catch (e) { console.error('elite12 : fermeture anciennes sessions KO', e.message); }
+    }
+    // Réservation : la carte est enregistrée (rien n'est débité), débit automatique le 20/01/2027.
+    if (b.reserver === true) {
+      const origin = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
+      const qui = a2 ? `${a1.prenom} ${a1.nom} + ${a2.prenom} ${a2.nom}` : `${a1.prenom} ${a1.nom}`;
+      const montant = String(fiche.prix).replace('.', ',') + ' €';
+      try {
+      const client = await stripe.customers.create({ email: a1.email, name: `${a1.prenom} ${a1.nom}`, phone: a1.tel || undefined,
+        metadata: { type: TYPE_STRIPE_CARTE, inscription_id: String(id) } });
+      const session = await stripe.checkout.sessions.create({
+        mode: 'setup', locale: 'fr', currency: 'eur', payment_method_types: ['card'],
+        customer: client.id,
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+        client_reference_id: String(id),
+        metadata: { type: TYPE_STRIPE_CARTE, inscription_id: String(id), categorie: cat.label, athletes: qui, montant: String(fiche.prix) },
+        setup_intent_data: { description: `ELITE 12 — ${cat.label} — ${qui} — ${montant} débités le ${DATE_PRELEVEMENT_LABEL}`, metadata: { type: TYPE_STRIPE_CARTE, inscription_id: String(id) } },
+        custom_text: { submit: { message: `Rien n'est débité aujourd'hui. En validant, tu autorises Hyrox Training Club La Buse à débiter ${montant} sur cette carte le ${DATE_PRELEVEMENT_LABEL} pour ton inscription ELITE 12 (${cat.label}, ${qui}). Réservation ferme : ta tenue est commandée avant ce paiement.` } },
+        success_url: `${origin}/elite12-inscription.html?reserve=1`,
+        cancel_url: `${origin}/elite12-inscription.html?annule=1`,
+      });
+      return res.status(200).json({ url: session.url, id });
+      } catch (e) {
+        // Filet de sécurité : Stripe refuse la page carte → réservation avec lien de paiement (comme le 18/12 au matin).
+        console.error('elite12 : page carte KO, réservation avec lien', e.message);
+        await db.from('Inscriptions').update({ statut_paiement: 'reserve' }).eq('id', id);
+        const lien = lienPaiement(id);
+        const resendKey = process.env.RESEND_API_KEY;
+        if (resendKey) {
+          for (const to of [...new Set([a1.email, a2 && a2.email].filter(Boolean))]) {
+            try { await envoyerMail(resendKey, to, mailReservation(fiche, lien)); } catch (m) { console.error('Mail réservation KO', to, m.message); }
+          }
+          try { await envoyerMail(resendKey, 'htclabuse@gmail.com', { subject: `⚠️ ELITE 12 : page carte Stripe KO (fiche ${id})`, html: `<p>La page Stripe d'enregistrement de carte a échoué : ${String(e.message).replace(/[<>&]/g, '')}</p><p>La fiche ${id} a été réservée avec le lien de paiement à la place.</p>` }); } catch (m) {}
+        }
+        return res.status(200).json({ reserve: true, id, payer: lien.split('?payer=')[1] });
+      }
     }
     const session = await sessionPaiement(stripe, req, fiche, id);
     return res.status(200).json({ url: session.url, id });

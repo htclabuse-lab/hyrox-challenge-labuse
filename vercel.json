@@ -3,6 +3,10 @@
     {
       "path": "/api/relance-abandons",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/elite12-checkout",
+      "schedule": "0 4 20 1 *"
     }
   ]
 }

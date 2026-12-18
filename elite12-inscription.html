@@ -118,12 +118,12 @@
     <div class="limite">
       <div class="jours titre" id="jours-titre">Réserve ta place</div>
       <div class="jusqua">Jusqu'au mardi 22 décembre, 23h59</div>
-      <div style="font-size:14px;color:#cfcfcf;margin-top:6px;">Paiement possible jusqu'au mercredi 20 janvier 2027</div>
+      <div style="font-size:14px;color:#cfcfcf;margin-top:6px;">Pas besoin de payer tout de suite : carte débitée le mercredi 20 janvier 2027</div>
       <div class="decompte" id="decompte"></div>
     </div>
   </div>
 
-  <div id="msg-annule" class="warn" style="display:none;">Le paiement a été annulé : <strong>l'inscription n'est pas validée</strong>. Tu peux recommencer ci-dessous quand tu veux.</div>
+  <div id="msg-annule" class="warn" style="display:none;">C'est annulé : <strong>rien n'a été débité et ta place n'est pas réservée</strong>. Tu peux recommencer ci-dessous quand tu veux.</div>
 
   <div id="success-block" class="success" style="display:none;">
     <h2 class="titre">Inscription confirmée</h2>
@@ -244,8 +244,8 @@
       </div>
 
       <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
-      <div class="encadre" style="margin-top:12px;">Les fêtes arrivent : <strong>pas besoin de payer tout de suite</strong>. Réserve ta place maintenant, tu pourras la payer jusqu'au <strong>mercredi 20 janvier 2027</strong> avec le lien reçu par mail.<br><br><strong>Attention, réserver t'engage :</strong> ta tenue sera commandée à tes tailles <strong>avant même ton paiement</strong>, ce qui nous engage des frais. Ta réservation vaut donc inscription ferme, à régler avant le 20 janvier.</div>
-      <button class="btn-submit" id="btn-reserver" onclick="envoyer(true)">Réserver ma place, je paie en janvier</button>
+      <div class="encadre" style="margin-top:12px;">Les fêtes arrivent : <strong>pas besoin de payer tout de suite</strong>. Réserve ta place avec ta carte bancaire : <strong>rien n'est débité aujourd'hui</strong>, ta carte sera débitée le <strong>mercredi 20 janvier 2027</strong>.<br><br><strong>Attention, réserver t'engage :</strong> ta tenue sera commandée à tes tailles <strong>avant même ton paiement</strong>, ce qui nous engage des frais. Ta réservation vaut donc inscription ferme.</div>
+      <button class="btn-submit" id="btn-reserver" onclick="envoyer(true)">Réserver, débit le 20 janvier</button>
       <button class="btn-submit secondaire" id="btn" style="margin-top:10px;" onclick="envoyer(false)">Payer maintenant</button>
       <div class="reste" id="reste"></div>
       <div class="error" id="err"></div>
@@ -306,6 +306,15 @@
     document.getElementById('form-block').style.display = 'none';
   }
   if (params.get('annule') === '1') document.getElementById('msg-annule').style.display = 'block';
+  // Retour de Stripe après l'enregistrement de la carte (réservation, débit le 20 janvier).
+  if (params.get('reserve') === '1') {
+    document.getElementById('form-block').style.display = 'none';
+    const rb = document.getElementById('reserve-block');
+    rb.querySelector('p').innerHTML = "Ta carte est enregistrée : <strong>rien n'a été débité aujourd'hui</strong>.<br>Elle sera débitée le <strong>mercredi 20 janvier 2027</strong>. Tu vas recevoir un mail de confirmation de ta réservation.";
+    document.getElementById('btn-payer-direct').style.display = 'none';
+    rb.querySelector('.encadre').innerHTML = "<strong>Ta tenue DromFit va être commandée à tes tailles, avant même le paiement.</strong> Elle est fabriquée sur mesure pour toi : on ne pourra plus changer ni la taille ni le modèle. Ta réservation t'engage.";
+    rb.style.display = 'block';
+  }
 
   document.getElementById('cartes').innerHTML = CATEGORIES.map(([k, label, duo]) =>
     `<button class="carte" data-k="${k}" onclick="choisir('${k}')">
@@ -368,7 +377,7 @@
     const b = document.getElementById('bravo');
     const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
-    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mardi 22 décembre, 23h59, et paie-la jusqu'au mercredi 20 janvier 2027. Après, elle sera proposée au suivant du classement.</div>`;
+    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mardi 22 décembre, 23h59 : ta carte ne sera débitée que le mercredi 20 janvier 2027. Après le 22 décembre, la place sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
     document.getElementById('bloc-refus').style.display = 'block';
     majBouton();

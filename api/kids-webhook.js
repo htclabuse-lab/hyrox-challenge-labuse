@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, CATEGORIE_INSCRIPTION, FORMULE_CARNET, SEANCES_CARNET, mailConfirmation, envoyerMail } from '../lib/kids.js';
-import { TYPE_STRIPE as TYPE_ELITE_12, traiterPaiement as traiterPaiementElite12 } from '../lib/elite12.js';
+import { TYPE_STRIPE as TYPE_ELITE_12, TYPE_STRIPE_CARTE as TYPE_ELITE_12_CARTE, traiterPaiement as traiterPaiementElite12, traiterCarte as traiterCarteElite12 } from '../lib/elite12.js';
 import { TYPE_STRIPE as TYPE_PARENT_ENFANT, TYPE_STRIPE_PACK as TYPE_PARENT_ENFANT_PACK, traiterPaiement as traiterPaiementParentEnfant, traiterPackPhoto as traiterPackPhotoParentEnfant } from '../lib/parent-enfant.js';
 
 // ============================================================================
@@ -49,6 +49,10 @@ export default async function handler(req, res) {
       // ELITE 12 (Grande Finale) : même compte Stripe, traité à part.
       if (s.metadata?.type === TYPE_ELITE_12) {
         return res.status(200).json({ received: true, ...(await traiterPaiementElite12(db, s, resendKey)) });
+      }
+      // ELITE 12 : carte enregistrée pour le prélèvement du 20/01/2027 (Checkout en mode setup).
+      if (s.metadata?.type === TYPE_ELITE_12_CARTE) {
+        return res.status(200).json({ received: true, ...(await traiterCarteElite12(db, stripe, s, resendKey)) });
       }
       if (s.metadata?.type === TYPE_PARENT_ENFANT_PACK) {
         return res.status(200).json({ received: true, ...(await traiterPackPhotoParentEnfant(db, s, resendKey)) });
