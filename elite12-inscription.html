@@ -139,7 +139,7 @@
   <div id="reserve-block" class="success" style="display:none;">
     <h2 class="titre">Place réservée</h2>
     <p>Tu vas recevoir un mail avec le lien pour payer.<br><strong>À payer avant le mercredi 20 janvier 2027, 23h59</strong> : sans paiement à cette date, la place sera proposée à l'athlète suivant au classement.</p>
-    <div class="encadre" style="margin-top:16px;text-align:left;"><strong>Ta tenue DromFit sera commandée à tes tailles une fois ta place payée.</strong> Elle est fabriquée sur mesure pour toi : après le paiement, on ne pourra plus changer ni la taille ni le modèle.</div>
+    <div class="encadre" style="margin-top:16px;text-align:left;"><strong>Ta tenue DromFit va être commandée à tes tailles, avant même ton paiement.</strong> Elle est fabriquée sur mesure pour toi : on ne pourra plus changer ni la taille ni le modèle. Ta réservation t'engage : elle est à régler avant le 20 janvier.</div>
     <button class="btn-submit" id="btn-payer-direct" style="margin-top:18px;" onclick="payerReserve(this.dataset.k)">Payer maintenant</button>
   </div>
 
@@ -240,11 +240,11 @@
       <div class="checkboxes">
         <label><input type="checkbox" id="tenue_sur_mesure"> <span id="txt-tenue">J'ai vérifié mes tailles avec le guide et j'accepte qu'<strong>aucun échange ne soit possible</strong>.</span></label>
         <label><input type="checkbox" id="sante"> <span id="txt-sante">J'atteste être en bonne santé et apte à la pratique sportive intensive.</span></label>
-        <label><input type="checkbox" id="non_remboursable"> <span>J'ai compris que l'inscription est <strong>ferme et non remboursable</strong><span id="txt-pack-remb" style="display:none;"> (sauf le pack photo, s'il y a moins de 10 photos)</span>.</span></label>
+        <label><input type="checkbox" id="non_remboursable"> <span>J'ai compris que l'inscription, <strong>même simplement réservée</strong>, est <strong>ferme et non remboursable</strong><span id="txt-pack-remb" style="display:none;"> (sauf le pack photo, s'il y a moins de 10 photos)</span>.</span></label>
       </div>
 
       <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
-      <div class="encadre" style="margin-top:12px;">Les fêtes arrivent : <strong>pas besoin de payer tout de suite</strong>. Réserve ta place maintenant, tu pourras la payer jusqu'au <strong>mercredi 20 janvier 2027</strong> avec le lien reçu par mail.</div>
+      <div class="encadre" style="margin-top:12px;">Les fêtes arrivent : <strong>pas besoin de payer tout de suite</strong>. Réserve ta place maintenant, tu pourras la payer jusqu'au <strong>mercredi 20 janvier 2027</strong> avec le lien reçu par mail.<br><br><strong>Attention, réserver t'engage :</strong> ta tenue sera commandée à tes tailles <strong>avant même ton paiement</strong>, ce qui nous engage des frais. Ta réservation vaut donc inscription ferme, à régler avant le 20 janvier.</div>
       <button class="btn-submit" id="btn-reserver" onclick="envoyer(true)">Réserver ma place, je paie en janvier</button>
       <button class="btn-submit secondaire" id="btn" style="margin-top:10px;" onclick="envoyer(false)">Payer maintenant</button>
       <div class="reste" id="reste"></div>
