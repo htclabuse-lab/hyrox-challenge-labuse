@@ -78,6 +78,8 @@
     .btn-submit:hover { filter: brightness(0.92); }
     .btn-submit:disabled { background: var(--bord); color: var(--texte2); cursor: wait; }
     .btn-submit.incomplet { background: var(--bord); color: var(--texte2); }
+    .btn-submit.secondaire { background: transparent; color: var(--texte); border: 1px solid var(--texte2); }
+    .btn-submit.secondaire.incomplet { background: transparent; color: var(--texte2); border-color: var(--bord); }
     .reste { font-size: 14px; color: #cfcfcf; line-height: 1.55; margin-top: 10px; }
     .success { text-align: center; padding: 2rem 1.2rem; }
     .success h2 { font-size: 34px; margin-bottom: 10px; }
@@ -114,8 +116,9 @@
     <div class="sub">La Grande Finale · Hyrox Challenge La Buse</div>
     <div class="date titre">Dimanche 7 mars 2027</div>
     <div class="limite">
-      <div class="jours titre">Tu as 7 jours pour t'inscrire</div>
+      <div class="jours titre" id="jours-titre">Réserve ta place</div>
       <div class="jusqua">Jusqu'au mardi 22 décembre, 23h59</div>
+      <div style="font-size:14px;color:#cfcfcf;margin-top:6px;">Paiement possible jusqu'au mercredi 20 janvier 2027</div>
       <div class="decompte" id="decompte"></div>
     </div>
   </div>
@@ -130,6 +133,24 @@
       <canvas id="visuel" width="1080" height="1920"></canvas>
       <button onclick="partager()">Partager mon visuel</button>
     </div>
+  </div>
+
+  <div id="reserve-block" class="success" style="display:none;">
+    <h2 class="titre">Place réservée</h2>
+    <p>Tu vas recevoir un mail avec le lien pour payer.<br><strong>À payer avant le mercredi 20 janvier 2027, 23h59</strong> : sans paiement à cette date, la place sera proposée à l'athlète suivant au classement.</p>
+    <button class="btn-submit" id="btn-payer-direct" style="margin-top:18px;" onclick="payerReserve(this.dataset.k)">Payer maintenant</button>
+  </div>
+
+  <div id="refus-ok" class="success" style="display:none;">
+    <h2 class="titre">Merci de nous avoir prévenus</h2>
+    <p>C'est noté : ta place va être proposée à l'athlète suivant au classement. On espère te revoir très vite sur nos Hyrox Challenge.</p>
+  </div>
+
+  <div id="payer-block" class="form-card" style="display:none;">
+    <h2 class="titre">Payer ma place</h2>
+    <div class="form-sub" id="payer-txt">Un instant…</div>
+    <button class="btn-submit" id="btn-payer" style="display:none;" onclick="payerReserve(params.get('payer'))">Payer</button>
+    <div class="error" id="err-payer"></div>
   </div>
 
   <div id="form-block">
@@ -221,9 +242,18 @@
       </div>
 
       <div class="recap"><span id="recap-txt"></span><span class="total" id="recap-total"></span></div>
-      <button class="btn-submit" id="btn" onclick="envoyer()">Valider et passer au paiement</button>
+      <div class="encadre" style="margin-top:12px;">Les fêtes arrivent : <strong>pas besoin de payer tout de suite</strong>. Réserve ta place maintenant, tu pourras la payer jusqu'au <strong>mercredi 20 janvier 2027</strong> avec le lien reçu par mail.</div>
+      <button class="btn-submit" id="btn-reserver" onclick="envoyer(true)">Réserver ma place, je paie en janvier</button>
+      <button class="btn-submit secondaire" id="btn" style="margin-top:10px;" onclick="envoyer(false)">Payer maintenant</button>
       <div class="reste" id="reste"></div>
       <div class="error" id="err"></div>
+    </div>
+
+    <div class="info" id="bloc-refus" style="display:none;">
+      <h3 class="titre">Tu ne pourras pas venir ?</h3>
+      <p>Dis-le-nous en un clic : ta place sera proposée tout de suite à l'athlète suivant au classement. <strong>C'est une info précieuse pour nous</strong>, et une chance en plus pour quelqu'un d'autre.</p>
+      <button class="btn-submit incomplet" id="btn-refus" style="margin-top:10px;" onclick="refuser()">Je ne viendrai pas</button>
+      <div class="error" id="err-refus"></div>
     </div>
   </div>
 
@@ -260,6 +290,7 @@
     el.innerHTML = parts.map(([v, u]) => `<div><div class="n">${String(v).padStart(2, '0')}</div><div class="u">${u}</div></div>`).join('');
   }
   majDecompte(); setInterval(majDecompte, 1000);
+  (function () { const j = Math.floor((FIN - Date.now()) / 86400000); document.getElementById('jours-titre').textContent = Date.now() > FIN ? 'Inscriptions fermées' : j > 1 ? `Tu as ${j} jours pour réserver ta place` : 'Dernières heures pour réserver ta place'; })();
   // Mode test (?demo=1) : faux qualifié, aucune inscription enregistrée, aucun paiement lancé.
   const DEMO = params.get('demo') === '1';
   if (DEMO) document.body.insertAdjacentHTML('afterbegin', '<div style="position:sticky;top:0;z-index:99;background:#FFE500;color:#0D0D0D;text-align:center;font-weight:700;padding:8px;font-size:13px;">MODE TEST : tape n\'importe quel email. Rien n\'est enregistré, aucun paiement.</div>');
@@ -335,11 +366,14 @@
     const b = document.getElementById('bravo');
     const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
-    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Tu as jusqu'au mardi 22 décembre, 23h59. Après, ta place sera proposée au suivant du classement.</div>`;
+    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mardi 22 décembre, 23h59, et paie-la jusqu'au mercredi 20 janvier 2027. Après, elle sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
+    document.getElementById('bloc-refus').style.display = 'block';
     majBouton();
     document.getElementById('bloc-retrouver').style.display = 'none';
     // Retour en haut de la page : l'athlète relit tout (principe, tenue) avant ses infos.
+    // Venu du lien « Je ne pourrai pas venir » du mail (?non=1) : directement au bloc refus.
+    if (params.get('non') === '1') { setTimeout(() => document.getElementById('bloc-refus').scrollIntoView({ block: 'center' }), 150); return; }
     window.scrollTo(0, 0); setTimeout(() => window.scrollTo(0, 0), 150);
   }
 
@@ -463,6 +497,7 @@
     if (!choix) return;
     const m = infosManquantes(), t = m.map(x => x.txt).filter(Boolean);
     document.getElementById('btn').classList.toggle('incomplet', m.length > 0);
+    document.getElementById('btn-reserver').classList.toggle('incomplet', m.length > 0);
     document.getElementById('reste').textContent = t.length ? 'Il manque encore : ' + t.join(', ') + '.' : '';
   }
   ['input', 'change'].forEach(ev => document.getElementById('form-card').addEventListener(ev, e => {
@@ -470,7 +505,7 @@
     err(''); majBouton();
   }));
 
-  async function envoyer() {
+  async function envoyer(reserver) {
     err('');
     if (!choix) return err('Choisis ta catégorie.');
     const duo = choix[2];
@@ -484,6 +519,7 @@
     f.sante = document.getElementById('sante').checked;
     f.tenue_sur_mesure = document.getElementById('tenue_sur_mesure').checked;
     f.non_remboursable = document.getElementById('non_remboursable').checked;
+    f.reserver = reserver === true;
 
     document.querySelectorAll('.manquant').forEach(e => e.classList.remove('manquant'));
     const manque = infosManquantes();
@@ -495,21 +531,70 @@
     }
 
     if (DEMO) {
-      document.getElementById('err').innerHTML = '<span style="color:var(--texte);">Mode test : tout est bon ! En vrai, l\'athlète serait maintenant envoyé sur la page de paiement Stripe (' + document.getElementById('recap-total').textContent + ').</span>';
+      document.getElementById('err').innerHTML = '<span style="color:var(--texte);">Mode test : tout est bon ! En vrai, ' + (reserver ? 'la place serait réservée et l\'athlète recevrait le mail avec le lien pour payer avant le 20 janvier (' : 'l\'athlète serait maintenant envoyé sur la page de paiement Stripe (') + document.getElementById('recap-total').textContent + ').</span>';
       return;
     }
-    const btn = document.getElementById('btn');
+    const btn = document.getElementById(reserver ? 'btn-reserver' : 'btn');
+    const texteBtn = btn.textContent;
     btn.disabled = true; btn.textContent = 'Un instant…';
     try {
       const r = await fetch('/api/elite12-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
       if (j.url) { location.href = j.url; return; }
+      if (j.reserve) {
+        document.getElementById('form-block').style.display = 'none';
+        document.getElementById('btn-payer-direct').dataset.k = j.payer;
+        document.getElementById('reserve-block').style.display = 'block';
+        window.scrollTo(0, 0);
+        return;
+      }
       throw new Error('Réponse inattendue');
     } catch (e) {
       err(e.message);
-      btn.disabled = false; btn.textContent = 'Valider et passer au paiement';
+      btn.disabled = false; btn.textContent = texteBtn;
     }
+  }
+
+  // Place réservée : paiement avec le lien du mail (?payer=…) ou juste après la réservation.
+  async function payerReserve(k) {
+    const e = document.getElementById('err-payer');
+    try {
+      const r = await fetch('/api/elite12-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payer: k }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      location.href = j.url;
+    } catch (x) { e.textContent = x.message; document.getElementById('payer-block').style.display = 'block'; }
+  }
+  if (params.get('payer')) {
+    document.getElementById('form-block').style.display = 'none';
+    document.getElementById('payer-block').style.display = 'block';
+    fetch('/api/elite12-checkout?payer=' + encodeURIComponent(params.get('payer'))).then(async r => {
+      const j = await r.json();
+      const t = document.getElementById('payer-txt');
+      if (!r.ok) { t.textContent = j.error || 'Lien invalide.'; return; }
+      t.innerHTML = `<strong>${j.athletes.map(a => a.replace(/[<>&]/g, '')).join(' + ')}</strong><br>${j.categorie}${j.pack_photo ? ' · pack photo' : ''}<br>À payer avant le mercredi 20 janvier 2027, 23h59.`;
+      const b = document.getElementById('btn-payer');
+      b.textContent = 'Payer ' + j.prix + ' €'; b.style.display = 'block';
+    }).catch(() => { document.getElementById('payer-txt').textContent = 'Erreur de connexion, réessaie.'; });
+  }
+
+  async function refuser() {
+    const e = document.getElementById('err-refus');
+    e.textContent = '';
+    const duo = choix && choix[2];
+    if (!confirm(duo ? 'Confirmer : votre duo ne viendra pas à l\'ELITE 12 ? La place sera proposée au duo suivant au classement.' : 'Confirmer : tu ne viendras pas à l\'ELITE 12 ? Ta place sera proposée à l\'athlète suivant au classement.')) return;
+    if (DEMO) { document.getElementById('form-block').style.display = 'none'; document.getElementById('refus-ok').style.display = 'block'; window.scrollTo(0, 0); return; }
+    const b = document.getElementById('btn-refus'); b.disabled = true;
+    try {
+      const corps = Object.assign({ refus: true, categorie: choix ? choix[0] : undefined }, source && source.k ? { k: source.k } : { email: source && source.email });
+      const r = await fetch('/api/elite12-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+      document.getElementById('form-block').style.display = 'none';
+      document.getElementById('refus-ok').style.display = 'block';
+      window.scrollTo(0, 0);
+    } catch (x) { e.textContent = x.message; b.disabled = false; }
   }
   function val(id) { return document.getElementById(id).value.trim(); }
   function err(msg) { document.getElementById('err').textContent = msg; }

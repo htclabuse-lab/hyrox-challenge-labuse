@@ -467,35 +467,40 @@
     var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
     var fiches = allData.filter(EVENT_FILTERS['e12']).sort(function(a, b){ return a.created_at < b.created_at ? -1 : 1; });
     var payes = fiches.filter(function(d){ return d.statut_paiement === 'paye'; });
+    // Depuis le 18/12/2026 : place réservée sans paiement (à payer avant le 20/01/2027), ou refus (« je ne viendrai pas »).
+    var reserves = fiches.filter(function(d){ return d.statut_paiement === 'reserve'; });
+    var refus = fiches.filter(function(d){ return d.statut_paiement === 'refuse'; });
+    var prises = payes.concat(reserves);
     var qui = function(d){ return (esc(d.prenom) + ' ' + esc(d.nom)).trim() + (d.co1_nom || d.co1_prenom ? ' + ' + (esc(d.co1_prenom) + ' ' + esc(d.co1_nom)).trim() : ''); };
     var cle = function(d){ return (d.niveau + '|' + [d.nom + ' ' + d.prenom, (d.co1_nom || '') + ' ' + (d.co1_prenom || '')].sort().join('|')).toLowerCase(); };
     // Paiement commencé mais pas terminé, sans ceux qui ont payé ensuite ; une seule ligne par équipe.
-    var vus = {}; payes.forEach(function(d){ vus[cle(d)] = 1; });
+    var vus = {}; prises.forEach(function(d){ vus[cle(d)] = 1; });
     var attente = fiches.filter(function(d){ if (d.statut_paiement !== 'en_attente' || vus[cle(d)]) return false; vus[cle(d)] = 1; return true; });
     var doublons = fiches.filter(function(d){ return d.statut_paiement === 'doublon_a_rembourser'; });
     var total = E12_CATS.length * E12_PLACES;
-    var athletes = payes.reduce(function(n, d){ return n + nbAthletes(d); }, 0);
+    var athletes = prises.reduce(function(n, d){ return n + nbAthletes(d); }, 0);
     var barre = function(n, max){ return '<div style="height:8px;background:#2a2a2a;border-radius:4px;overflow:hidden;"><div style="height:100%;width:' + Math.min(100, n / max * 100) + '%;background:#FFEE00;"></div></div>'; };
     var stat = function(v, l){ return '<div class="stat"><div class="stat-val" style="font-size:34px;">' + v + '</div><div class="stat-label">' + l + '</div></div>'; };
 
     var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px;">'
-      + stat(payes.length + '<span style="color:#888;font-size:20px;">/' + total + '</span>', 'Inscriptions payées')
-      + stat(total - payes.length, 'Places restantes') + stat(athletes, 'Athlètes inscrits') + '</div>'
-      + barre(payes.length, total)
-      + '<div style="font-size:12px;color:#888;margin:8px 0 1.5rem;">1 place = 1 solo ou 1 duo. Seules les inscriptions payées comptent.</div>';
+      + stat(prises.length + '<span style="color:#888;font-size:20px;">/' + total + '</span>', 'Places prises')
+      + stat(payes.length, 'Payées') + stat(reserves.length, 'Réservées, à payer') + stat(refus.length, 'Ne viendront pas')
+      + stat(total - prises.length, 'Places restantes') + stat(athletes, 'Athlètes inscrits') + '</div>'
+      + barre(prises.length, total)
+      + '<div style="font-size:12px;color:#888;margin:8px 0 1.5rem;">1 place = 1 solo ou 1 duo. Une place compte si elle est payée ou réservée. Réservée = à payer avant le mercredi 20 janvier 2027, sinon elle part au repêchage.</div>';
 
     if (doublons.length) html += '<div style="background:#2a0f0f;border:1px solid #C0392B;border-radius:10px;padding:12px 14px;margin-bottom:1rem;font-size:13px;">⚠️ Payé deux fois, à rembourser dans Stripe : ' + doublons.map(function(d){ return '<strong>' + qui(d) + '</strong> (' + esc(d.niveau) + ')'; }).join(', ') + '</div>';
 
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start;">';
     E12_CATS.forEach(function(c) {
-      var l = payes.filter(function(d){ return d.niveau === c; });
+      var l = prises.filter(function(d){ return d.niveau === c; });
       var reste = E12_PLACES - l.length;
       html += '<div style="background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px;">'
         + '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;"><strong style="font-size:15px;">' + c + '</strong><span style="font-size:24px;font-weight:800;color:#FFEE00;">' + l.length + '/' + E12_PLACES + '</span></div>'
         + barre(l.length, E12_PLACES)
         + '<div style="font-size:12px;color:#888;margin:6px 0 4px;">' + (reste > 0 ? reste + (reste > 1 ? ' places restantes' : ' place restante') : 'Complet') + '</div>'
         + '<table><tbody>' + l.map(function(d, i){
-            return '<tr><td style="padding:7px 4px;width:22px;color:#888;">' + (i + 1) + '</td><td style="padding:7px 4px;color:#fff;">' + qui(d) + (d.pack_photo ? ' 📸' : '') + '</td><td style="padding:7px 4px;text-align:right;color:#888;white-space:nowrap;">' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>';
+            return '<tr><td style="padding:7px 4px;width:22px;color:#888;">' + (i + 1) + '</td><td style="padding:7px 4px;color:#fff;">' + qui(d) + (d.pack_photo ? ' 📸' : '') + (d.statut_paiement === 'reserve' ? ' <span style="font-size:11px;font-weight:800;color:#FFA726;border:1px solid #FFA726;border-radius:999px;padding:1px 7px;white-space:nowrap;">à payer</span>' : '') + '</td><td style="padding:7px 4px;text-align:right;color:#888;white-space:nowrap;">' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
     });
     html += '</div>';
@@ -503,6 +508,9 @@
     if (attente.length) html += '<div style="margin-top:1.5rem;font-size:14px;font-weight:800;color:#FFEE00;">Paiement commencé, pas terminé (' + attente.length + ')</div>'
       + '<div style="font-size:12px;color:#888;margin:4px 0 8px;">Ils ne comptent pas dans les inscrits.</div>'
       + '<table><tbody>' + attente.map(function(d){ return '<tr><td>' + qui(d) + '</td><td>' + esc(d.niveau) + '</td><td>' + esc(d.email) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (refus.length) html += '<div style="margin-top:1.5rem;font-size:14px;font-weight:800;color:#FFEE00;">Ne viendront pas (' + refus.length + ')</div>'
+      + '<div style="font-size:12px;color:#888;margin:4px 0 8px;">Places à proposer au repêchage.</div>'
+      + '<table><tbody>' + refus.map(function(d){ return '<tr><td>' + qui(d) + '</td><td>' + esc(d.niveau) + '</td><td>' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>'; }).join('') + '</tbody></table>';
     el.innerHTML = html;
   }
 

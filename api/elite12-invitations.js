@@ -37,7 +37,8 @@ async function toutesLesFiches(db) {
 async function qualifies(db) {
   const fiches = await toutesLesFiches(db);
   const parNom = new Map();   // nom normalisé → [{ id, equipier, email, prenom }]
-  const inscrits = new Set(); // noms normalisés déjà inscrits (payés) à l'ELITE 12
+  const inscrits = new Set(); // noms normalisés déjà inscrits (payés ou place réservée) à l'ELITE 12
+  const refus = new Set();    // noms normalisés qui ont répondu « je ne viendrai pas »
   const emailsInscrits = new Set();
   const { data: contacts } = await db.from('elite12_contacts').select('id,membre,email');
   const contactDe = new Map((contacts || []).map(c => [normNom(c.membre), c]));
@@ -46,7 +47,8 @@ async function qualifies(db) {
     const titulaire = normNom(`${r.nom || ''} ${r.prenom || ''}`);
     const equipier = r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null;
     if (r.categorie === CATEGORIE) {
-      if (r.statut_paiement === 'paye') { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
+      if (r.statut_paiement === 'refuse') { refus.add(titulaire); if (equipier) refus.add(equipier); }
+      if (r.statut_paiement === 'paye' || r.statut_paiement === 'reserve') { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
       continue;
     }
     if (emailValide(r.email)) ajoute(titulaire, { id: r.id, equipier: false, email: r.email.trim().toLowerCase(), prenom: r.prenom || '' });
@@ -69,6 +71,7 @@ async function qualifies(db) {
           lien: f ? lienPerso(f.id, f.equipier) : c ? lienContact(c.id) : null,
           contact: !!c,
           deja_inscrit: inscrits.has(cle),
+          refus: refus.has(cle),
           duo: false,
           quals: [],
         });
@@ -118,7 +121,7 @@ export default async function handler(req, res) {
     if (body.mode === 'apercu') {
       const p = pourEmail(body.email) || liste.find(x => x.email);
       if (!p) return res.status(404).json({ error: 'Aucun qualifié avec email' });
-      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p) });
+      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p, body.relance === true) });
     }
 
     if (body.mode === 'test') {
@@ -126,7 +129,7 @@ export default async function handler(req, res) {
       if (!p) return res.status(404).json({ error: 'Qualifié introuvable pour cet email' });
       const dest = String(body.email_test || '').trim();
       if (!emailValide(dest)) return res.status(400).json({ error: 'Adresse de test invalide' });
-      const m = mailInvitation(p);
+      const m = mailInvitation(p, body.relance === true);
       const id = await envoyerMail(resendKey, dest, { subject: '[TEST] ' + m.subject, html: m.html });
       return res.status(200).json({ success: true, envoye_a: dest, mail_de: p.membre, resend_id: id });
     }
@@ -141,8 +144,9 @@ export default async function handler(req, res) {
         const p = pourEmail(e);
         if (!p) { resultats.push({ email: e, statut: 'ignoré : pas un qualifié' }); continue; }
         if (p.deja_inscrit) { resultats.push({ email: e, statut: 'ignoré : déjà inscrit' }); continue; }
+        if (p.refus) { resultats.push({ email: e, statut: 'ignoré : a répondu non' }); continue; }
         try {
-          const id = await envoyerMail(resendKey, p.email, mailInvitation(p));
+          const id = await envoyerMail(resendKey, p.email, mailInvitation(p, body.relance === true));
           resultats.push({ email: e, membre: p.membre, statut: 'envoyé', resend_id: id });
         } catch (err) {
           resultats.push({ email: e, membre: p.membre, statut: 'erreur : ' + err.message });

@@ -30,7 +30,7 @@ function emailValide(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(norm(e)); }
 
 function estHC3(r) {
   const cat = (r.categorie || '').toLowerCase();
-  if (cat.includes('kids') || cat.includes('parent')) return false;
+  if (cat.includes('kids') || cat.includes('parent') || cat.includes('elite')) return false; // ELITE 12 : pas un panier HC #3 (places réservées sans paiement)
   return (r.created_at || '') >= OUVERTURE_HC3;
 }
 

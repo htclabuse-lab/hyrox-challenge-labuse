@@ -1,7 +1,8 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN } from '../lib/elite12.js';
+import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN,
+  DATE_LIMITE_PAIEMENT, lienPaiement, lirePaiement, mailReservation, envoyerMail } from '../lib/elite12.js';
 import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies.js';
 
 // ============================================================================
@@ -16,6 +17,12 @@ import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies
 //         en 'paye' et envoie la confirmation.
 //
 // Duo : un seul paiement pour les deux (2 × 89 €), l'équipier est dans co1_*.
+//
+// Décision du 18/12/2026 (fêtes) : on peut aussi RÉSERVER sans payer (POST reserver: true,
+// statut 'reserve', jusqu'au 22/12), puis payer jusqu'au 20/01/2027 avec le lien
+// ?payer=p<id>.<signature> reçu par mail (GET/POST payer). « Je ne viendrai pas »
+// (POST refus: true depuis le lien perso) enregistre une fiche statut 'refuse'
+// pour libérer la place au repêchage. Les fiches 'refuse' ne bloquent rien.
 // ============================================================================
 
 // Passer à false pour fermer les inscriptions.
@@ -138,6 +145,78 @@ async function preRemplissage(db, q, res) {
   return res.status(200).json(versPage(trouve, q.categorie));
 }
 
+// « Je ne viendrai pas » : depuis le lien perso (k) ou l'email retrouvé sur la page.
+// En duo, la place est celle du duo : le refus libère la place des deux.
+async function refus(db, b, res) {
+  let email;
+  if (b.k) {
+    const lien = lireLienPerso(b.k);
+    if (!lien) return res.status(404).json({ error: 'Lien invalide.' });
+    const { data: r } = await (lien.contact
+      ? db.from('elite12_contacts').select('email').eq('id', lien.id).single()
+      : db.from('Inscriptions').select('email,co1_email').eq('id', lien.id).single());
+    email = String((r && (lien.equipier ? r.co1_email : r.email)) || '').trim().toLowerCase();
+  } else {
+    email = nettoie(b.email, 120).toLowerCase();
+  }
+  if (!emailValide(email) || /[%*,()\\]/.test(email)) return res.status(400).json({ error: 'Email invalide.' });
+  const trouve = await athleteQualifie(db, email);
+  if (!trouve || !trouve.quals.length) return res.status(403).json({ error: 'non qualifié' });
+  const page = versPage(trouve, b.categorie);
+  const cat = CATEGORIES[page.categorie];
+  const a1 = page.a1, a2 = page.a2;
+  // Déjà payé ou réservé dans cette catégorie : on ne remplace pas une inscription par un refus.
+  const { data: fiches } = await db.from('Inscriptions').select('nom,prenom,co1_nom,co1_prenom,statut_paiement')
+    .eq('categorie', CATEGORIE).eq('niveau', cat.label).in('statut_paiement', ['paye', 'reserve', 'refuse']);
+  const cles = [a1, a2].filter(Boolean).map(a => normNom(`${a.nom} ${a.prenom}`));
+  const deja = (fiches || []).find(r => [`${r.nom || ''} ${r.prenom || ''}`, r.co1_nom ? `${r.co1_nom} ${r.co1_prenom || ''}` : ''].map(normNom).some(c => c && cles.includes(c)));
+  if (deja && deja.statut_paiement !== 'refuse') return res.status(409).json({ error: `Une inscription existe déjà en ${cat.label}${deja.statut_paiement === 'reserve' ? ' (place réservée)' : ''}. Pour l'annuler, écris-nous à htclabuse@gmail.com.` });
+  if (!deja) {
+    const { error } = await db.from('Inscriptions').insert({
+      nom: String(a1.nom || '').toUpperCase(), prenom: a1.prenom, email, telephone: a1.tel || null,
+      categorie: CATEGORIE, niveau: cat.label, prix: 0, statut_paiement: 'refuse',
+      ...(a2 ? { co1_prenom: a2.prenom, co1_nom: String(a2.nom || '').toUpperCase(), co1_email: a2.email || null } : {}),
+    });
+    if (error) return res.status(500).json({ error: 'Enregistrement impossible : ' + error.message });
+  }
+  return res.status(200).json({ ok: true, categorie: cat.label, duo: !!a2 });
+}
+
+// Session Stripe Checkout pour une fiche ELITE 12 (nouvelle inscription ou place réservée).
+async function sessionPaiement(stripe, req, f, id) {
+  const nb = f.co1_nom ? 2 : 1;
+  const qui = f.co1_nom ? `${f.prenom} ${f.nom} + ${f.co1_prenom} ${f.co1_nom}` : `${f.prenom} ${f.nom}`;
+  const origin = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
+  return stripe.checkout.sessions.create({
+    mode: 'payment',
+    locale: 'fr',
+    expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // 30 min (minimum Stripe)
+    customer_email: f.email,
+    client_reference_id: String(id),
+    metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: f.niveau, athletes: qui, pack_photo: f.pack_photo ? 'oui' : 'non', tenue: String(f.tenue || '').slice(0, 480) },
+    line_items: [{ quantity: nb, price_data: { currency: 'eur', unit_amount: PRIX * 100,
+      product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
+        description: `${f.niveau} — ${qui} — ${DATE_LABEL} — non remboursable` } } },
+      ...(f.pack_photo ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: PACK_PHOTO_PRIX * 100,
+        product_data: { name: `Pack photo${nb === 2 ? ' (1 pack par équipe)' : ''}`,
+          description: `${PACK_PHOTO_MIN} photos garanties${nb === 2 ? ' par équipe' : ''}, ou le pack est remboursé` } } }] : [])],
+    success_url: `${origin}/elite12-inscription.html?succes=1&s={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/elite12-inscription.html?annule=1`,
+  });
+}
+
+// Place réservée : ?payer=<clé> → { fiche } pour la page, POST { payer } → URL Stripe.
+async function placeReservee(db, k) {
+  const id = lirePaiement(k);
+  if (!id) return { code: 404, error: 'Lien de paiement invalide.' };
+  const { data: r } = await db.from('Inscriptions').select('*').eq('id', id).eq('categorie', CATEGORIE).single();
+  if (!r) return { code: 404, error: 'Lien de paiement invalide.' };
+  if (r.statut_paiement === 'paye') return { code: 409, error: 'Cette place est déjà payée : tu as reçu le mail de confirmation. Une question ? Écris-nous à htclabuse@gmail.com.' };
+  if (r.statut_paiement !== 'reserve') return { code: 410, error: "Cette réservation n'est plus valable. Une question ? Écris-nous à htclabuse@gmail.com." };
+  if (Date.now() > DATE_LIMITE_PAIEMENT.getTime()) return { code: 410, error: "La date limite de paiement (20 janvier 2027) est passée : la place a été proposée au repêchage. Une question ? Écris-nous à htclabuse@gmail.com." };
+  return { r };
+}
+
 export default async function handler(req, res) {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY;
   if (!serviceKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
@@ -158,6 +237,30 @@ export default async function handler(req, res) {
         athletes: [`${r.prenom} ${r.nom}`].concat(duo ? [`${r.co1_prenom} ${r.co1_nom}`] : []),
       });
     } catch (e) { return res.status(404).json({ error: 'introuvable' }); }
+  }
+  if (req.method === 'GET' && (req.query || {}).payer) {
+    try {
+      const p = await placeReservee(db, req.query.payer);
+      if (p.error) return res.status(p.code).json({ error: p.error });
+      const r = p.r;
+      return res.status(200).json({ categorie: r.niveau, prix: r.prix, pack_photo: !!r.pack_photo,
+        athletes: [`${r.prenom} ${r.nom}`].concat(r.co1_nom ? [`${r.co1_prenom} ${r.co1_nom}`] : []) });
+    } catch (e) { return res.status(500).json({ error: e.message }); }
+  }
+  if (req.method === 'POST' && (req.body || {}).payer) {
+    try {
+      const p = await placeReservee(db, req.body.payer);
+      if (p.error) return res.status(p.code).json({ error: p.error });
+      const stripeKey = process.env.STRIPE_KIDS_SECRET_KEY;
+      if (!stripeKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
+      const session = await sessionPaiement(new Stripe(stripeKey), req, p.r, p.r.id);
+      return res.status(200).json({ url: session.url, id: p.r.id });
+    } catch (e) { console.error('elite12-checkout payer', e); return res.status(500).json({ error: e.message }); }
+  }
+  if (req.method === 'POST' && (req.body || {}).refus === true) {
+    if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Le délai est passé, mais merci de nous prévenir : écris-nous à htclabuse@gmail.com.' });
+    try { return await refus(db, req.body, res); }
+    catch (e) { console.error('elite12-checkout refus', e); return res.status(500).json({ error: e.message }); }
   }
   if (req.method === 'GET') {
     if (!INSCRIPTIONS_OUVERTES()) return res.status(410).json({ error: 'fermé' });
@@ -217,7 +320,7 @@ export default async function handler(req, res) {
     const depuis = new Date(Date.now() - 31 * 60 * 1000).toISOString();
     const { data: fichesElite } = await db.from('Inscriptions')
       .select('id,email,statut_paiement,created_at,nom,prenom,co1_nom,co1_prenom,niveau').eq('categorie', CATEGORIE)
-      .or(`statut_paiement.eq.paye,and(statut_paiement.eq.en_attente,created_at.gte."${depuis}")`);
+      .or(`statut_paiement.in.(paye,reserve),and(statut_paiement.eq.en_attente,created_at.gte."${depuis}")`);
     const membresDe = r => [normNom(`${r.nom || ''} ${r.prenom || ''}`), r.co1_nom ? normNom(`${r.co1_nom} ${r.co1_prenom || ''}`) : null].filter(Boolean);
     const mesMembres = [a1, a2].filter(Boolean).map(a => ({ a, cle: normNom(`${a.nom} ${a.prenom}`) }));
     const enCoursDuMeme = [];
@@ -225,6 +328,9 @@ export default async function handler(req, res) {
       if (r.niveau !== cat.label) continue;
       const m = mesMembres.find(x => membresDe(r).includes(x.cle));
       if (!m) continue;
+      if (r.statut_paiement === 'reserve') {
+        return res.status(409).json({ error: `La place de ${m.a.prenom} ${m.a.nom} en ${cat.label} est déjà réservée. Pour la payer, utilise le lien reçu par mail (« Place réservée ») ou écris-nous à htclabuse@gmail.com.` });
+      }
       if (r.statut_paiement === 'paye') {
         return res.status(409).json({ error: `${m.a.prenom} ${m.a.nom} est déjà inscrit(e) à l'ELITE 12 en ${cat.label}${cat.duo ? ' (ton équipier a peut-être déjà inscrit le duo)' : ''}. Une question ? Écris-nous à htclabuse@gmail.com.` });
       }
@@ -236,7 +342,7 @@ export default async function handler(req, res) {
 
     const fiche = {
       nom: a1.nom, prenom: a1.prenom, email: a1.email, telephone: a1.tel, date_naissance: a1.dob, genre: a1.coupe,
-      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb + (pack ? PACK_PHOTO_PRIX : 0), pack_photo: pack, statut_paiement: 'en_attente',
+      categorie: CATEGORIE, niveau: cat.label, prix: PRIX * nb + (pack ? PACK_PHOTO_PRIX : 0), pack_photo: pack, statut_paiement: b.reserver === true ? 'reserve' : 'en_attente',
       tshirt_coupe: a1.coupe, tenue: a2 ? `${a1.prenom} : ${a1.tenue} | ${a2.prenom} : ${a2.tenue}` : a1.tenue,
       ...(a2 ? { co1_prenom: a2.prenom, co1_nom: a2.nom, co1_email: a2.email, co1_date_naissance: a2.dob,
         co1_tshirt: a2.coupe } : {}),
@@ -247,6 +353,18 @@ export default async function handler(req, res) {
     if (insErr) return res.status(500).json({ error: 'Enregistrement impossible : ' + insErr.message });
     const id = inserted.id;
 
+    // Réservation sans paiement : mail avec le lien pour payer avant le 20/01/2027.
+    if (b.reserver === true) {
+      const lien = lienPaiement(id);
+      const resendKey = process.env.RESEND_API_KEY;
+      if (resendKey) {
+        for (const to of [...new Set([a1.email, a2 && a2.email].filter(Boolean))]) {
+          try { await envoyerMail(resendKey, to, mailReservation(fiche, lien)); }
+          catch (e) { console.error('Mail réservation Elite 12 KO', to, e.message); }
+        }
+      }
+      return res.status(200).json({ reserve: true, id, payer: lien.split('?payer=')[1] });
+    }
     const stripe = new Stripe(stripeKey);
     // Même athlète qui recommence : ses anciennes sessions encore ouvertes sont fermées,
     // pour qu'il ne puisse pas payer deux fois depuis deux onglets.
@@ -258,24 +376,7 @@ export default async function handler(req, res) {
         }
       } catch (e) { console.error('elite12 : fermeture anciennes sessions KO', e.message); }
     }
-    const origin = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
-    const qui = a2 ? `${a1.prenom} ${a1.nom} + ${a2.prenom} ${a2.nom}` : `${a1.prenom} ${a1.nom}`;
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      locale: 'fr',
-      expires_at: Math.floor(Date.now() / 1000) + 30 * 60, // 30 min (minimum Stripe)
-      customer_email: a1.email,
-      client_reference_id: String(id),
-      metadata: { type: TYPE_STRIPE, inscription_id: String(id), categorie: cat.label, athletes: qui, pack_photo: pack ? 'oui' : 'non', tenue: String(fiche.tenue).slice(0, 480) },
-      line_items: [{ quantity: nb, price_data: { currency: 'eur', unit_amount: PRIX * 100,
-        product_data: { name: 'ELITE 12 — Grande Finale (tenue complète incluse)',
-          description: `${cat.label} — ${qui} — ${DATE_LABEL} — non remboursable` } } },
-        ...(pack ? [{ quantity: 1, price_data: { currency: 'eur', unit_amount: PACK_PHOTO_PRIX * 100,
-          product_data: { name: `Pack photo${cat.duo ? ' (1 pack par équipe)' : ''}`,
-            description: `${PACK_PHOTO_MIN} photos garanties${cat.duo ? ' par équipe' : ''}, ou le pack est remboursé` } } }] : [])],
-      success_url: `${origin}/elite12-inscription.html?succes=1&s={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/elite12-inscription.html?annule=1`,
-    });
+    const session = await sessionPaiement(stripe, req, fiche, id);
     return res.status(200).json({ url: session.url, id });
   } catch (e) {
     console.error('elite12-checkout', e);
