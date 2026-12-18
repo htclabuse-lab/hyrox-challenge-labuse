@@ -491,6 +491,12 @@
 
     if (doublons.length) html += '<div style="background:#2a0f0f;border:1px solid #C0392B;border-radius:10px;padding:12px 14px;margin-bottom:1rem;font-size:13px;">⚠️ Payé deux fois, à rembourser dans Stripe : ' + doublons.map(function(d){ return '<strong>' + qui(d) + '</strong> (' + esc(d.niveau) + ')'; }).join(', ') + '</div>';
 
+    var sansCarteL = reserves.filter(function(d){ return (d.statut_paiement === 'reserve' && !d.stripe_customer_id) || d.statut_paiement === 'prelevement_echoue'; });
+    if (sansCarteL.length) html += '<div style="background:#3a0d0d;border:2px solid #E5484D;border-radius:10px;padding:12px 14px;margin-bottom:1rem;font-size:14px;line-height:1.6;">⚠️ <strong>Réservé, PAS payé et SANS carte enregistrée (' + sansCarteL.length + ')</strong> : rien ne sera débité automatiquement le 20 janvier, ils doivent payer avec le lien de leur mail.<br>'
+      + sansCarteL.map(function(d){ return '<strong>' + qui(d) + '</strong> (' + esc(d.niveau) + (d.statut_paiement === 'prelevement_echoue' ? ', carte refusée le 20/01' : '') + ') · ' + esc(d.email) + (d.telephone ? ' · ' + esc(d.telephone) : ''); }).join('<br>') + '</div>';
+
+    html += renderE12Tenues(prises);
+
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start;">';
     E12_CATS.forEach(function(c) {
       var l = prises.filter(function(d){ return d.niveau === c; });
@@ -500,7 +506,8 @@
         + barre(l.length, E12_PLACES)
         + '<div style="font-size:12px;color:#888;margin:6px 0 4px;">' + (reste > 0 ? reste + (reste > 1 ? ' places restantes' : ' place restante') : 'Complet') + '</div>'
         + '<table><tbody>' + l.map(function(d, i){
-            return '<tr><td style="padding:7px 4px;width:22px;color:#888;">' + (i + 1) + '</td><td style="padding:7px 4px;color:#fff;">' + qui(d) + (d.pack_photo ? ' 📸' : '') + (d.statut_paiement === 'prelevement_echoue' ? ' <span style="font-size:11px;font-weight:800;color:#E5484D;border:1px solid #E5484D;border-radius:999px;padding:1px 7px;white-space:nowrap;">carte refusée</span>' : d.statut_paiement === 'reserve' ? ' <span style="font-size:11px;font-weight:800;color:#FFA726;border:1px solid #FFA726;border-radius:999px;padding:1px 7px;white-space:nowrap;">' + (d.stripe_customer_id ? '💳 débit 20/01' : 'à payer (lien)') + '</span>' : '') + '</td><td style="padding:7px 4px;text-align:right;color:#888;white-space:nowrap;">' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>';
+            var sansCarte = (d.statut_paiement === 'reserve' && !d.stripe_customer_id) || d.statut_paiement === 'prelevement_echoue';
+            return '<tr' + (sansCarte ? ' style="background:#3a0d0d;outline:1px solid #E5484D;"' : '') + '><td style="padding:7px 4px;width:22px;color:#888;">' + (i + 1) + '</td><td style="padding:7px 4px;color:#fff;">' + qui(d) + (d.pack_photo ? ' 📸' : '') + (d.statut_paiement === 'prelevement_echoue' ? ' <span style="font-size:11px;font-weight:800;color:#E5484D;border:1px solid #E5484D;border-radius:999px;padding:1px 7px;white-space:nowrap;">carte refusée</span>' : d.statut_paiement === 'reserve' ? (d.stripe_customer_id ? ' <span style="font-size:11px;font-weight:800;color:#FFA726;border:1px solid #FFA726;border-radius:999px;padding:1px 7px;white-space:nowrap;">💳 carte OK · débit 20/01</span>' : ' <span style="font-size:11px;font-weight:800;color:#fff;background:#E5484D;border-radius:999px;padding:2px 8px;white-space:nowrap;">⚠️ SANS CARTE · PAS PAYÉ</span>') : '') + '</td><td style="padding:7px 4px;text-align:right;color:#888;white-space:nowrap;">' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
     });
     html += '</div>';
@@ -512,6 +519,46 @@
       + '<div style="font-size:12px;color:#888;margin:4px 0 8px;">Places à proposer au repêchage.</div>'
       + '<table><tbody>' + refus.map(function(d){ return '<tr><td>' + qui(d) + '</td><td>' + esc(d.niveau) + '</td><td>' + new Date(d.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Indian/Reunion' }) + '</td></tr>'; }).join('') + '</tbody></table>';
     el.innerHTML = html;
+  }
+
+  // Tenues à commander : une ligne par pièce (modèle + taille), payées / réservées carte / réservées sans carte.
+  // La tenue est enregistrée en texte : « Haut TAILLE + Short TAILLE », et en duo « Prénom : … | Prénom : … ».
+  function renderE12Tenues(prises) {
+    var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+    var pieces = {}, nb = { paye: 0, carte: 0, sans: 0 };
+    prises.forEach(function(d) {
+      var etat = d.statut_paiement === 'paye' ? 'paye' : (d.statut_paiement === 'reserve' && d.stripe_customer_id ? 'carte' : 'sans');
+      var parts = String(d.tenue || '').split(' | ');
+      parts.forEach(function(t, i) {
+        t = t.replace(/^[^:+]{1,40} : /, ''); // « Prénom : »
+        var coupe = (i === 0 ? d.tshirt_coupe : d.co1_tshirt) || '';
+        nb[etat]++;
+        t.split(' + ').forEach(function(x, j) {
+          var m = x.trim().match(/^(.*) (\S+)$/); if (!m) return;
+          var cle = (j === 0 ? 'Haut' : 'Short') + '|' + coupe + '|' + m[1] + '|' + m[2];
+          var p = pieces[cle] || (pieces[cle] = { paye: 0, carte: 0, sans: 0 }); p[etat]++;
+        });
+      });
+    });
+    var ORDRE = ['XXS','XS','S','M','L','XL','XXL','3XL'];
+    var cles = Object.keys(pieces).sort(function(a, b) {
+      var A = a.split('|'), B = b.split('|');
+      return (A[0] + A[1] + A[2]).localeCompare(B[0] + B[1] + B[2]) || ORDRE.indexOf(A[3]) - ORDRE.indexOf(B[3]);
+    });
+    var total = nb.paye + nb.carte + nb.sans;
+    var h = '<details open style="background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px;margin-bottom:1.5rem;"><summary style="cursor:pointer;font-size:16px;font-weight:800;color:#FFEE00;">👕 Tenues à commander : ' + total + ' athlètes</summary>'
+      + '<div style="font-size:13px;color:#ccc;margin:8px 0 10px;line-height:1.6;">' + nb.paye + ' payées · ' + nb.carte + ' réservées avec carte (débit le 20/01) · <span style="color:#fff;background:#E5484D;border-radius:6px;padding:1px 6px;">' + nb.sans + ' réservées sans carte, pas payées</span></div>'
+      + '<table><thead><tr><th style="text-align:left;">Pièce</th><th style="text-align:left;">Modèle</th><th>Taille</th><th>Total</th><th>Payées</th><th>💳 Carte</th><th>⚠️ Sans carte</th></tr></thead><tbody>';
+    var prec = '';
+    cles.forEach(function(c) {
+      var k = c.split('|'), p = pieces[c], t = p.paye + p.carte + p.sans;
+      var grp = k[0] + k[2];
+      h += '<tr' + (grp !== prec && prec ? ' style="border-top:2px solid #333;"' : '') + '><td>' + k[0] + (k[1] ? ' ' + esc(k[1].toLowerCase()) : '') + '</td><td>' + esc(k[2]) + '</td><td style="text-align:center;font-weight:800;">' + esc(k[3]) + '</td>'
+        + '<td style="text-align:center;font-weight:800;color:#FFEE00;">' + t + '</td><td style="text-align:center;">' + (p.paye || '') + '</td><td style="text-align:center;">' + (p.carte || '') + '</td>'
+        + '<td style="text-align:center;' + (p.sans ? 'background:#3a0d0d;color:#fff;font-weight:800;' : '') + '">' + (p.sans || '') + '</td></tr>';
+      prec = grp;
+    });
+    return h + '</tbody></table><div style="font-size:12px;color:#888;margin-top:8px;">Compte les inscriptions payées et réservées (pas les refus ni les paiements abandonnés).</div></details>';
   }
 
   var KIDS_GROUPES = { petits: { label: 'Groupe 1', heure: '8h45' }, grands: { label: 'Groupe 2', heure: '9h30' } };
