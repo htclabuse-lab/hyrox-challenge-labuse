@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>ELITE 12 — Relance WhatsApp (admin)</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0D0D0D;color:#F2F2F2;font-family:Arial,Helvetica,sans-serif;font-size:15px}
+    .wrap{max-width:820px;margin:0 auto;padding:20px 14px 60px}
+    h1{color:#FFE500;font-size:22px;margin:0 0 6px}
+    .aide{color:#aaa;font-size:13px;line-height:1.6;margin-bottom:14px}
+    .boite{background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:14px;margin-bottom:14px}
+    input[type=password]{padding:10px;border-radius:8px;border:1px solid #444;background:#fff;color:#000;font-size:15px}
+    button{background:#FFE500;color:#0D0D0D;border:0;border-radius:8px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer}
+    textarea{width:100%;min-height:230px;background:#0D0D0D;color:#F2F2F2;border:1px solid #444;border-radius:8px;padding:10px;font:14px/1.5 Arial}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .stat{background:#161616;border:1px solid #2a2a2a;border-radius:10px;padding:10px 14px;font-size:13px;color:#aaa}
+    .stat b{display:block;font-size:22px;color:#FFE500}
+    .carte{background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .carte.fait{opacity:.45}
+    .qui{flex:1;min-width:220px}
+    .qui strong{font-size:16px}
+    .qui small{display:block;color:#aaa;margin-top:3px;line-height:1.5}
+    a.wa{background:#25D366;color:#fff;text-decoration:none;font-weight:800;border-radius:8px;padding:10px 14px;white-space:nowrap}
+    label.ok{font-size:13px;color:#ccc;white-space:nowrap;cursor:pointer}
+    .sans{color:#aaa;font-size:13px;line-height:1.7}
+    h2{font-size:16px;color:#FFE500;margin:24px 0 10px}
+    .cache{display:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📱 ELITE 12 · Relance WhatsApp</h1>
+  <div class="aide">Les qualifiés pas encore inscrits (ni « je ne viendrai pas »), avec un téléphone connu. Clique sur « WhatsApp » : la conversation s'ouvre avec le message déjà écrit, il ne reste qu'à appuyer sur Envoyer. Ceux qui s'inscrivent disparaissent quand tu recharges la liste.</div>
+
+  <div class="boite" id="connexion">
+    <input id="mdp" type="password" placeholder="Mot de passe juges" autocomplete="current-password">
+    <button onclick="charger()">Voir la liste</button>
+    <span id="etat" style="margin-left:10px;color:#aaa;font-size:13px;"></span>
+  </div>
+
+  <div id="contenu" class="cache">
+    <div class="stats" id="stats"></div>
+
+    <details class="boite">
+      <summary style="cursor:pointer;font-weight:800;">✏️ Modifier le message</summary>
+      <div class="aide" style="margin-top:8px;">Remplacés automatiquement : {prenom}, {qualif}, {duo}, {lien}, {lien_non}. Le message est gardé sur cet appareil.</div>
+      <textarea id="modele" oninput="majModele()"></textarea>
+      <button style="margin-top:8px;background:#333;color:#fff;" onclick="remettre()">Remettre le message d'origine</button>
+    </details>
+
+    <label class="ok" style="display:block;margin-bottom:12px;"><input type="checkbox" id="masquer" onchange="afficher()"> Masquer ceux à qui j'ai déjà écrit</label>
+    <div id="liste"></div>
+
+    <h2 id="titre-sans"></h2>
+    <div class="sans" id="sans"></div>
+  </div>
+</div>
+
+<script>
+  const BASE = location.origin + '/elite12-inscription.html';
+  const MODELE = `Salut {prenom} 👋
+Petit message du Hyrox Training Club La Buse : tu es qualifié(e) pour l'ELITE 12 🏆 ({qualif}), la Grande Finale du dimanche 7 mars 2027.
+
+On t'a envoyé l'invitation par mail, au cas où elle serait passée à la trappe : tu as jusqu'au *mardi 22 décembre, 23h59* pour réserver ta place. Après, elle ira à l'athlète suivant au classement.
+
+*Pas besoin de payer tout de suite* : tu enregistres ta carte et elle n'est débitée que le 20 janvier.{duo}
+
+👉 Réserve ta place ici : {lien}
+
+Tu ne pourras pas venir ? Dis-le-nous en un clic, ça libère la place pour le suivant : {lien_non}
+
+Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
+
+  let athletes = [];
+  const faits = JSON.parse(localStorage.getItem('e12_wa_faits') || '{}');
+  const modele = document.getElementById('modele');
+  modele.value = localStorage.getItem('e12_wa_modele') || MODELE;
+
+  function majModele() { localStorage.setItem('e12_wa_modele', modele.value); afficher(); }
+  function remettre() { modele.value = MODELE; localStorage.removeItem('e12_wa_modele'); afficher(); }
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  // Numéro au format international pour wa.me : 0692/0693/0262/0263 → La Réunion (262), autre 0X → France (33).
+  function numero(t) {
+    let n = String(t || '').replace(/[^\d+]/g, '');
+    if (n.startsWith('+')) return n.slice(1);
+    if (n.startsWith('00')) return n.slice(2);
+    if (/^0(692|693|262|263)/.test(n)) return '262' + n.slice(1);
+    if (/^0\d{9}$/.test(n)) return '33' + n.slice(1);
+    if (/^(692|693)\d{6}$/.test(n)) return '262' + n;
+    return n;
+  }
+
+  function message(a) {
+    const qualif = a.quals.map(q => `${q.categorie}, ${q.rang}${q.rang === 1 ? 'er' : 'e'}` + (q.membres.length > 1 ? ' avec ' + q.membres.filter(m => m !== a.membre).map(nomJoli).join(' & ') : '')).join(' / ');
+    const lien = a.lien || BASE;
+    return modele.value
+      .replaceAll('{prenom}', (a.prenom || '').trim())
+      .replaceAll('{qualif}', qualif)
+      .replaceAll('{duo}', a.duo ? '\n\nEn duo, un seul de vous deux réserve pour les deux.' : '')
+      .replaceAll('{lien_non}', a.lien ? a.lien + '&non=1' : 'réponds-nous simplement ici')
+      .replaceAll('{lien}', lien);
+  }
+  // « DUPONT Marie » → « Marie Dupont »
+  function nomJoli(m) {
+    const mots = m.split(' ');
+    const nom = mots.filter(w => w === w.toUpperCase()), pre = mots.filter(w => w !== w.toUpperCase());
+    const cap = w => w.charAt(0) + w.slice(1).toLowerCase();
+    return pre.length ? pre.join(' ') + ' ' + nom.map(cap).join(' ') : mots.map(cap).join(' ');
+  }
+
+  async function charger() {
+    const etat = document.getElementById('etat');
+    etat.textContent = 'Chargement…';
+    try {
+      const r = await fetch('/api/elite12-invitations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('mdp').value, mode: 'whatsapp' }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Erreur');
+      athletes = d.athletes;
+      etat.textContent = 'Liste à jour ✔︎';
+      document.getElementById('contenu').classList.remove('cache');
+      afficher();
+    } catch (e) { etat.textContent = '❌ ' + e.message; }
+  }
+
+  function cocher(cle, val) {
+    if (val) faits[cle] = new Date().toISOString(); else delete faits[cle];
+    localStorage.setItem('e12_wa_faits', JSON.stringify(faits));
+    afficher();
+  }
+
+  function afficher() {
+    const avec = athletes.filter(a => a.telephone), sans = athletes.filter(a => !a.telephone);
+    const masquer = document.getElementById('masquer').checked;
+    const nbFaits = avec.filter(a => faits[a.membre]).length;
+    document.getElementById('stats').innerHTML =
+      `<div class="stat"><b>${athletes.length}</b>pas encore inscrits</div>` +
+      `<div class="stat"><b>${avec.length}</b>avec téléphone</div>` +
+      `<div class="stat"><b>${nbFaits}</b>déjà écrit</div>` +
+      `<div class="stat"><b>${avec.length - nbFaits}</b>reste à écrire</div>`;
+    document.getElementById('liste').innerHTML = avec.map((a, i) => {
+      const fait = !!faits[a.membre];
+      if (masquer && fait) return '';
+      const url = 'https://wa.me/' + numero(a.telephone) + '?text=' + encodeURIComponent(message(a));
+      const q = a.quals.map(q => `${esc(q.categorie)} · ${q.rang}${q.rang === 1 ? 'er' : 'e'}` + (q.membres.length > 1 ? ' (avec ' + esc(q.membres.filter(m => m !== a.membre).map(nomJoli).join(' & ')) + ')' : '')).join('<br>');
+      return `<div class="carte${fait ? ' fait' : ''}">
+        <div class="qui"><strong>${esc(nomJoli(a.membre))}</strong><small>${q}<br>📞 ${esc(a.telephone)}${a.lien ? '' : ' · ⚠️ pas de lien perso (lien général du site)'}</small></div>
+        <a class="wa" href="${url}" target="_blank" rel="noopener" onclick="cocher(${esc(JSON.stringify(a.membre))}, true)">WhatsApp</a>
+        <label class="ok"><input type="checkbox" ${fait ? 'checked' : ''} onchange="cocher(${esc(JSON.stringify(a.membre))}, this.checked)"> écrit${fait ? ' le ' + new Date(faits[a.membre]).toLocaleDateString('fr-FR') : ''}</label>
+      </div>`;
+    }).join('');
+    document.getElementById('titre-sans').textContent = `Sans téléphone (${sans.length}) : à contacter autrement (Instagram, équipier…)`;
+    document.getElementById('sans').innerHTML = sans.map(a => `<strong>${esc(nomJoli(a.membre))}</strong> · ${a.quals.map(q => esc(q.categorie) + ' ' + q.rang + (q.rang === 1 ? 'er' : 'e')).join(', ')}${a.email ? '' : ' · pas d\'email non plus'}`).join('<br>');
+  }
+</script>
+</body>
+</html>
