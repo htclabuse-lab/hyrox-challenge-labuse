@@ -143,7 +143,9 @@ Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
       athletes = d.athletes;
       // Prénom avec majuscule, et même personne écrite avec une autre casse dans un duo (ZADVAT mohammad / ZADVAT Mohammad).
       athletes.forEach(a => {
-        a.prenom = (a.prenom || '').trim().replace(/(^|[\s-])(\S)/g, (m, s, c) => s + c.toUpperCase());
+        a.prenom = (a.prenom || '').trim();
+        if (a.prenom === a.prenom.toUpperCase()) a.prenom = a.prenom.toLowerCase(); // « ABDOUL-RAHMAN » → « Abdoul-Rahman »
+        a.prenom = a.prenom.replace(/(^|[\s-])(\S)/g, (m, s, c) => s + c.toUpperCase());
         a.quals.forEach(q => { q.membres = q.membres.map(m => m.toLowerCase() === a.membre.toLowerCase() ? a.membre : m); });
       });
       etat.textContent = 'Liste à jour ✔︎';
