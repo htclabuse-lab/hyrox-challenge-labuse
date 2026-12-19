@@ -165,16 +165,17 @@ Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
     document.getElementById('liste').innerHTML = avec.map((a, i) => {
       const fait = !!faits[a.membre];
       if (masquer && fait) return '';
-      const url = 'https://wa.me/' + numero(a.telephone) + '?text=' + encodeURIComponent(message(a));
+      // Ouvre directement l'application WhatsApp (Mac, iPhone, Android) : WhatsApp Web refuse parfois Chrome.
+      const url = 'whatsapp://send?phone=' + numero(a.telephone) + '&text=' + encodeURIComponent(message(a));
       const q = a.quals.map(q => `${esc(q.categorie)} · ${q.rang}${q.rang === 1 ? 'er' : 'e'}` + (q.membres.length > 1 ? ' (avec ' + esc(q.membres.filter(m => m !== a.membre).map(nomJoli).join(' & ')) + ')' : '')).join('<br>');
       if (a.test) return `<div class="carte" style="border-color:#FFE500;">
         <div class="qui"><strong>🧪 TEST · ${esc(a.prenom)} ${esc(a.membre.replace(/^TEST /, '').replace(a.prenom, '').trim())}</strong><small>Reçoit le même message, avec un lien démo<br>📞 ${esc(a.telephone)}</small></div>
-        <a class="wa" href="${url}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="wa" href="${url}">WhatsApp</a>
         <button style="background:#333;color:#fff;padding:8px 10px;" onclick="retirerTest(${i})">Retirer</button>
       </div>`;
       return `<div class="carte${fait ? ' fait' : ''}">
         <div class="qui"><strong>${esc(nomJoli(a.membre))}</strong><small>${q}<br>📞 ${esc(a.telephone)}${a.lien ? '' : ' · ⚠️ pas de lien perso (lien général du site)'}</small></div>
-        <a class="wa" href="${url}" target="_blank" rel="noopener" onclick="cocher(${esc(JSON.stringify(a.membre))}, true)">WhatsApp</a>
+        <a class="wa" href="${url}" onclick="cocher(${esc(JSON.stringify(a.membre))}, true)">WhatsApp</a>
         <label class="ok"><input type="checkbox" ${fait ? 'checked' : ''} onchange="cocher(${esc(JSON.stringify(a.membre))}, this.checked)"> écrit${fait ? ' le ' + new Date(faits[a.membre]).toLocaleDateString('fr-FR') : ''}</label>
       </div>`;
     }).join('');
