@@ -22,7 +22,7 @@ import { QUALIFIES, normNom } from '../lib/elite12-qualifies.js';
 
 export const config = { maxDuration: 60 };
 
-const COLONNES = 'id,categorie,statut_paiement,nom,prenom,email,co1_nom,co1_prenom,co1_email';
+const COLONNES = 'id,categorie,statut_paiement,nom,prenom,email,co1_nom,co1_prenom,co1_email,telephone';
 
 async function toutesLesFiches(db) {
   const fiches = [];
@@ -52,7 +52,8 @@ async function qualifies(db) {
       if (['paye', 'reserve', 'prelevement_echoue'].includes(r.statut_paiement)) { [r.email, r.co1_email].filter(Boolean).forEach(e => emailsInscrits.add(String(e).trim().toLowerCase())); inscrits.add(titulaire); if (equipier) inscrits.add(equipier); }
       continue;
     }
-    if (emailValide(r.email)) ajoute(titulaire, { id: r.id, equipier: false, email: r.email.trim().toLowerCase(), prenom: r.prenom || '' });
+    if (emailValide(r.email)) ajoute(titulaire, { id: r.id, equipier: false, email: r.email.trim().toLowerCase(), prenom: r.prenom || '', tel: r.telephone || '' });
+    else if (r.telephone) ajoute(titulaire, { id: r.id, equipier: false, email: null, prenom: r.prenom || '', tel: r.telephone, sansEmail: true });
     if (equipier && emailValide(r.co1_email)) ajoute(equipier, { id: r.id, equipier: true, email: r.co1_email.trim().toLowerCase(), prenom: r.co1_prenom || '' });
   }
 
@@ -61,7 +62,9 @@ async function qualifies(db) {
     for (const membre of membres) {
       const cle = normNom(membre);
       if (!personnes.has(cle)) {
-        const trouves = (parNom.get(cle) || []).sort((a, b) => b.id - a.id);
+        const tous = (parNom.get(cle) || []).sort((a, b) => b.id - a.id);
+        const trouves = tous.filter(x => !x.sansEmail);
+        const tel = (tous.find(x => x.tel) || {}).tel || null; // téléphone : seulement quand l'athlète était titulaire d'une inscription
         const f = trouves[0] || null; // fiche la plus récente
         const c = f ? null : contactDe.get(cle) || null; // adresse retrouvée hors inscriptions
         const motsPrenom = membre.split(' ').filter(w => w !== w.toUpperCase());
@@ -71,6 +74,7 @@ async function qualifies(db) {
           email: f ? f.email : c ? c.email.trim().toLowerCase() : null,
           lien: f ? lienPerso(f.id, f.equipier) : c ? lienContact(c.id) : null,
           contact: !!c,
+          telephone: tel,
           deja_inscrit: inscrits.has(cle),
           refus: refus.has(cle),
           duo: false,
@@ -115,8 +119,16 @@ export default async function handler(req, res) {
         total: liste.length,
         avec_email: liste.filter(p => p.email).length,
         deja_inscrits: liste.filter(p => p.deja_inscrit).length,
-        qualifies: liste.map(({ lien, ...p }) => ({ ...p, a_un_lien: !!lien })),
+        qualifies: liste.map(({ lien, telephone, ...p }) => ({ ...p, a_un_lien: !!lien })),
       });
+    }
+
+    // Relance WhatsApp à la main : non-inscrits (ni refus) avec téléphone et lien perso, pour la page locale de Stéphanie.
+    if (body.mode === 'whatsapp') {
+      return res.status(200).json({ athletes: liste.filter(p => !p.deja_inscrit && !p.refus).map(p => ({
+        membre: p.membre, prenom: p.prenom, email: p.email, telephone: p.telephone, lien: p.lien, duo: p.duo,
+        quals: p.quals.map(q => ({ categorie: CATEGORIES[q.categorie]?.label || q.categorie, rang: q.rang, membres: q.membres })),
+      })) });
     }
 
     if (body.mode === 'apercu') {
