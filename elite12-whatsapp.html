@@ -83,14 +83,14 @@ Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
   function remettre() { modele.value = MODELE; localStorage.removeItem('e12_wa_modele'); afficher(); }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-  // Numéro au format international pour wa.me : 0692/0693/0262/0263 → La Réunion (262), autre 0X → France (33).
+  // Numéro au format international pour wa.me : 0692/0693/0262/0263 → La Réunion, 0639/0269 → Mayotte (262), autre 0X → France (33).
   function numero(t) {
     let n = String(t || '').replace(/[^\d+]/g, '');
     if (n.startsWith('+')) return n.slice(1);
     if (n.startsWith('00')) return n.slice(2);
-    if (/^0(692|693|262|263)/.test(n)) return '262' + n.slice(1);
+    if (/^0(692|693|262|263|639|269)/.test(n)) return '262' + n.slice(1);
     if (/^0\d{9}$/.test(n)) return '33' + n.slice(1);
-    if (/^(692|693)\d{6}$/.test(n)) return '262' + n;
+    if (/^(692|693|639)\d{6}$/.test(n)) return '262' + n;
     return n;
   }
 
