@@ -51,6 +51,15 @@
       <button style="margin-top:8px;background:#333;color:#fff;" onclick="remettre()">Remettre le message d'origine</button>
     </details>
 
+    <details class="boite">
+      <summary style="cursor:pointer;font-weight:800;">🧪 Numéros de test</summary>
+      <div class="aide" style="margin-top:8px;">Pour s'envoyer le message à soi-même avant de relancer. Gardé seulement sur cet appareil. Le lien du test ouvre la page d'inscription en mode démo (rien n'est enregistré).</div>
+      <input id="t-prenom" placeholder="Prénom" style="padding:9px;border-radius:8px;border:1px solid #444;">
+      <input id="t-nom" placeholder="Nom" style="padding:9px;border-radius:8px;border:1px solid #444;">
+      <input id="t-tel" placeholder="Téléphone" style="padding:9px;border-radius:8px;border:1px solid #444;">
+      <button onclick="ajouterTest()">Ajouter</button>
+    </details>
+
     <label class="ok" style="display:block;margin-bottom:12px;"><input type="checkbox" id="masquer" onchange="afficher()"> Masquer ceux à qui j'ai déjà écrit</label>
     <div id="liste"></div>
 
@@ -75,6 +84,18 @@ Tu ne pourras pas venir ? Dis-le-nous en un clic, ça libère la place pour le s
 Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
 
   let athletes = [];
+  let tests = JSON.parse(localStorage.getItem('e12_wa_tests') || '[]');
+  function ajouterTest() {
+    const v = id => document.getElementById(id).value.trim();
+    if (!v('t-prenom') || !v('t-tel')) return alert('Prénom et téléphone obligatoires');
+    tests.push({ prenom: v('t-prenom'), nom: v('t-nom'), telephone: v('t-tel') });
+    localStorage.setItem('e12_wa_tests', JSON.stringify(tests));
+    ['t-prenom', 't-nom', 't-tel'].forEach(id => document.getElementById(id).value = '');
+    afficher();
+  }
+  function retirerTest(i) { tests.splice(i, 1); localStorage.setItem('e12_wa_tests', JSON.stringify(tests)); afficher(); }
+  const versTest = t => ({ membre: 'TEST ' + ((t.nom || '').toUpperCase() + ' ' + t.prenom).trim(), prenom: t.prenom, telephone: t.telephone, lien: BASE + '?demo=1', duo: false, test: true,
+    quals: [{ categorie: 'Solo RX Hommes', rang: 1, membres: ['x'] }] });
   const faits = JSON.parse(localStorage.getItem('e12_wa_faits') || '{}');
   const modele = document.getElementById('modele');
   modele.value = localStorage.getItem('e12_wa_modele') || MODELE;
@@ -133,19 +154,24 @@ Hyrox Training Club La Buse — Maryan, Romuald et Stéphanie`;
   }
 
   function afficher() {
-    const avec = athletes.filter(a => a.telephone), sans = athletes.filter(a => !a.telephone);
+    const avec = tests.map(versTest).concat(athletes.filter(a => a.telephone)), sans = athletes.filter(a => !a.telephone);
     const masquer = document.getElementById('masquer').checked;
-    const nbFaits = avec.filter(a => faits[a.membre]).length;
+    const nbFaits = avec.filter(a => !a.test && faits[a.membre]).length;
     document.getElementById('stats').innerHTML =
       `<div class="stat"><b>${athletes.length}</b>pas encore inscrits</div>` +
-      `<div class="stat"><b>${avec.length}</b>avec téléphone</div>` +
+      `<div class="stat"><b>${avec.length - tests.length}</b>avec téléphone</div>` +
       `<div class="stat"><b>${nbFaits}</b>déjà écrit</div>` +
-      `<div class="stat"><b>${avec.length - nbFaits}</b>reste à écrire</div>`;
+      `<div class="stat"><b>${avec.length - tests.length - nbFaits}</b>reste à écrire</div>`;
     document.getElementById('liste').innerHTML = avec.map((a, i) => {
       const fait = !!faits[a.membre];
       if (masquer && fait) return '';
       const url = 'https://wa.me/' + numero(a.telephone) + '?text=' + encodeURIComponent(message(a));
       const q = a.quals.map(q => `${esc(q.categorie)} · ${q.rang}${q.rang === 1 ? 'er' : 'e'}` + (q.membres.length > 1 ? ' (avec ' + esc(q.membres.filter(m => m !== a.membre).map(nomJoli).join(' & ')) + ')' : '')).join('<br>');
+      if (a.test) return `<div class="carte" style="border-color:#FFE500;">
+        <div class="qui"><strong>🧪 TEST · ${esc(a.prenom)} ${esc(a.membre.replace(/^TEST /, '').replace(a.prenom, '').trim())}</strong><small>Reçoit le même message, avec un lien démo<br>📞 ${esc(a.telephone)}</small></div>
+        <a class="wa" href="${url}" target="_blank" rel="noopener">WhatsApp</a>
+        <button style="background:#333;color:#fff;padding:8px 10px;" onclick="retirerTest(${i})">Retirer</button>
+      </div>`;
       return `<div class="carte${fait ? ' fait' : ''}">
         <div class="qui"><strong>${esc(nomJoli(a.membre))}</strong><small>${q}<br>📞 ${esc(a.telephone)}${a.lien ? '' : ' · ⚠️ pas de lien perso (lien général du site)'}</small></div>
         <a class="wa" href="${url}" target="_blank" rel="noopener" onclick="cocher(${esc(JSON.stringify(a.membre))}, true)">WhatsApp</a>
