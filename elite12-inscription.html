@@ -117,7 +117,7 @@
     <div class="date titre">Dimanche 7 mars 2027</div>
     <div class="limite">
       <div class="jours titre" id="jours-titre">Réserve ta place</div>
-      <div class="jusqua">Jusqu'au mardi 22 décembre, 23h59</div>
+      <div class="jusqua">Jusqu'au mercredi 23 décembre, 23h59</div>
       <div style="font-size:14px;color:#cfcfcf;margin-top:6px;">Pas besoin de payer tout de suite : carte débitée le mercredi 20 janvier 2027</div>
       <div class="decompte" id="decompte"></div>
     </div>
@@ -283,7 +283,7 @@
 
   const params = new URLSearchParams(location.search);
   // Compte à rebours jusqu'à la date limite (même date que DATE_LIMITE dans api/elite12-checkout.js).
-  const FIN = new Date('2026-12-22T23:59:59+04:00').getTime();
+  const FIN = new Date('2026-12-23T23:59:59+04:00').getTime();
   function majDecompte() {
     const el = document.getElementById('decompte');
     let s = Math.max(0, Math.floor((FIN - Date.now()) / 1000));
@@ -377,7 +377,7 @@
     const b = document.getElementById('bravo');
     const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
-    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mardi 22 décembre, 23h59 : ta carte ne sera débitée que le mercredi 20 janvier 2027. Après le 22 décembre, la place sera proposée au suivant du classement.</div>`;
+    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mercredi 23 décembre, 23h59 : ta carte ne sera débitée que le mercredi 20 janvier 2027. Après le 22 décembre, la place sera proposée au suivant du classement.</div>`;
     b.style.display = 'block';
     document.getElementById('bloc-refus').style.display = 'block';
     majBouton();
@@ -398,7 +398,7 @@
     btn.disabled = true;
     try {
       const r = await fetch('/api/elite12-checkout?email=' + encodeURIComponent(email));
-      if (r.status === 410) { msg.textContent = "Le délai d'inscription des qualifiés est terminé depuis le mardi 22 décembre à 23h59 : les places non prises sont proposées aux athlètes suivants du classement. Une question ? Écris-nous à htclabuse@gmail.com."; return; }
+      if (r.status === 410) { msg.textContent = "Le délai d'inscription des qualifiés est terminé depuis le mercredi 23 décembre à 23h59 : les places non prises sont proposées aux athlètes suivants du classement. Une question ? Écris-nous à htclabuse@gmail.com."; return; }
       if (r.status === 404) { msg.textContent = "On ne retrouve pas cet email. Essaie celui utilisé pour t'inscrire au Hyrox Challenge, ou écris-nous à htclabuse@gmail.com."; return; }
       if (r.status === 403) { msg.textContent = "Cet email ne fait pas partie des qualifiés ELITE 12 (les 12 meilleurs chronos de chaque catégorie). Une erreur ? Écris-nous à htclabuse@gmail.com."; return; }
       const j = await r.json();
