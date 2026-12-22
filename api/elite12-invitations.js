@@ -134,7 +134,7 @@ export default async function handler(req, res) {
     if (body.mode === 'apercu') {
       const p = pourEmail(body.email) || liste.find(x => x.email);
       if (!p) return res.status(404).json({ error: 'Aucun qualifié avec email' });
-      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p, body.relance === true, body.liberee === true) });
+      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true) });
     }
 
     if (body.mode === 'test') {
@@ -142,7 +142,7 @@ export default async function handler(req, res) {
       if (!p) return res.status(404).json({ error: 'Qualifié introuvable pour cet email' });
       const dest = String(body.email_test || '').trim();
       if (!emailValide(dest)) return res.status(400).json({ error: 'Adresse de test invalide' });
-      const m = mailInvitation(p, body.relance === true, body.liberee === true);
+      const m = mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true);
       const id = await envoyerMail(resendKey, dest, { subject: '[TEST] ' + m.subject, html: m.html });
       return res.status(200).json({ success: true, envoye_a: dest, mail_de: p.membre, resend_id: id });
     }
@@ -159,7 +159,7 @@ export default async function handler(req, res) {
         if (p.deja_inscrit) { resultats.push({ email: e, statut: 'ignoré : déjà inscrit' }); continue; }
         if (p.refus) { resultats.push({ email: e, statut: 'ignoré : a répondu non' }); continue; }
         try {
-          const id = await envoyerMail(resendKey, p.email, mailInvitation(p, body.relance === true, body.liberee === true));
+          const id = await envoyerMail(resendKey, p.email, mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true));
           resultats.push({ email: e, membre: p.membre, statut: 'envoyé', resend_id: id });
         } catch (err) {
           resultats.push({ email: e, membre: p.membre, statut: 'erreur : ' + err.message });
