@@ -377,7 +377,7 @@
     const b = document.getElementById('bravo');
     const lab = Object.fromEntries(CATEGORIES.map(c => [c[0], c[1]]));
     const rangs = (d.qualifications || []).map(q => `${q.rang}<sup>e</sup> en ${lab[q.categorie]} (${q.temps}, ${q.edition})`).join(' · ');
-    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place jusqu'au mercredi 23 décembre, 23h59 : ta carte ne sera débitée que le mercredi 20 janvier 2027. Après le 22 décembre, la place sera proposée au suivant du classement.</div>`;
+    b.innerHTML = `<div class="b-titre titre">Bravo ${prenom}, tu fais partie de l'ELITE 12</div><div class="b-txt">${rangs}<br>Tes infos sont déjà remplies : vérifie-les, choisis ta tenue et c'est parti.<br>Réserve ta place : ta carte ne sera débitée que le mercredi 20 janvier 2027.</div>`;
     b.style.display = 'block';
     document.getElementById('bloc-refus').style.display = 'block';
     majBouton();
