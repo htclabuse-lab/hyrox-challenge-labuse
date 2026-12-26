@@ -133,9 +133,9 @@ function versPage(trouve, categorieVoulue) {
 }
 
 async function preRemplissage(db, q, res) {
-  let email;
+  let email, lien = null;
   if (q.k) {
-    const lien = lireLienPerso(q.k);
+    lien = lireLienPerso(q.k);
     if (!lien) return res.status(404).json({ error: 'Lien invalide.' });
     const { data: r } = await (lien.contact
       ? db.from('elite12_contacts').select('email').eq('id', lien.id).single()
@@ -151,7 +151,10 @@ async function preRemplissage(db, q, res) {
   const trouve = await athleteQualifie(db, email);
   if (!trouve) return res.status(404).json({ error: 'introuvable' });
   if (!trouve.quals.length) return res.status(403).json({ error: 'non qualifié' });
-  return res.status(200).json(versPage(trouve, q.categorie));
+  // Lien perso : la catégorie de la personne du lien d'abord (adresse parfois partagée par deux athlètes).
+  const fl = lien && !lien.contact && trouve.fiches.find(f => f.r.id === lien.id);
+  const parDefaut = fl && (qualificationsDe(fl.moi.nom, fl.moi.prenom)[0] || {}).categorie;
+  return res.status(200).json(versPage(trouve, q.categorie || parDefaut));
 }
 
 // « Je ne viendrai pas » : depuis le lien perso (k) ou l'email retrouvé sur la page.
