@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, emailValide } from '../lib/kids.js';
-import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_FERMETURE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN,
+import { CATEGORIE, TYPE_STRIPE, PRIX, DATE_LABEL, TENUE, CATEGORIES, lireLienPerso, texteTenue, DATE_LIMITE, PACK_PHOTO_PRIX, PACK_PHOTO_MIN,
   DATE_LIMITE_PAIEMENT, lienPaiement, lirePaiement, TYPE_STRIPE_CARTE, DATE_PRELEVEMENT, DATE_PRELEVEMENT_LABEL,
   DATE_LIMITE_APRES_ECHEC, prelever, mailReservation, envoyerMail } from '../lib/elite12.js';
 
@@ -33,9 +33,9 @@ import { qualificationsDe, normNom, memeAthlete } from '../lib/elite12-qualifies
 // ============================================================================
 
 // Passer à false pour fermer les inscriptions.
-// Priorité aux qualifiés jusqu'au mercredi 23/12/2026 23h59 (heure de La Réunion), puis demandes tardives
-// acceptées jusqu'à DATE_FERMETURE (lib/elite12.js) ; le décompte de la page reste sur le 23/12.
-const INSCRIPTIONS_OUVERTES = () => Date.now() <= DATE_FERMETURE.getTime();
+// Repêchage : ouvert jusqu'au dimanche 03/01/2027 23h59 (heure de La Réunion), puis fermeture automatique.
+// DATE_LIMITE vient de lib/elite12.js (même date que le décompte de la page).
+const INSCRIPTIONS_OUVERTES = () => Date.now() <= DATE_LIMITE.getTime();
 
 function nettoie(s, max = 80) { return String(s || '').trim().slice(0, max); }
 
@@ -110,7 +110,9 @@ async function athleteQualifie(db, email) {
 function versPage(trouve, categorieVoulue) {
   const { fiches, quals } = trouve;
   const q = quals.find(x => x.categorie === categorieVoulue) || quals[0];
-  const moi = { ...fiches[0].moi };
+  // Adresse partagée par deux athlètes : on prend celui qui est qualifié dans cette catégorie.
+  const cles = q.membres.map(normNom);
+  const moi = { ...(fiches.find(f => cles.includes(normNom(`${f.moi.nom} ${f.moi.prenom}`))) || fiches[0]).moi };
   if (!moi.coupe) moi.coupe = (fiches.find(f => f.moi.coupe) || {}).moi?.coupe || '';
   let a2 = null;
   if (CATEGORIES[q.categorie].duo) {
@@ -284,7 +286,7 @@ export default async function handler(req, res) {
     catch (e) { return res.status(500).json({ error: e.message }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' });
-  if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Les inscriptions ELITE 12 sont fermées depuis le mercredi 23 décembre à 23h59.' });
+  if (!INSCRIPTIONS_OUVERTES()) return res.status(403).json({ error: 'Les inscriptions ELITE 12 sont fermées depuis le dimanche 3 janvier à 23h59.' });
   const stripeKey = process.env.STRIPE_KIDS_SECRET_KEY;
   if (!stripeKey) return res.status(500).json({ error: 'Configuration serveur incomplète' });
 

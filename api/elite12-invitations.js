@@ -20,6 +20,9 @@ import { QUALIFIES, normNom } from '../lib/elite12-qualifies.js';
 //               Exige `confirmer: 'ENVOYER'`. Aucun mode « tous ».
 // ============================================================================
 
+// Même adresse email qu'un autre athlète déjà inscrit : ce n'est pas la même personne.
+const ADRESSE_PARTAGEE = new Set(['brabant ophelie']);
+
 export const config = { maxDuration: 60 };
 
 const COLONNES = 'id,categorie,statut_paiement,nom,prenom,email,co1_nom,co1_prenom,co1_email,telephone';
@@ -93,7 +96,7 @@ async function qualifies(db) {
     if (autre) { autre.quals.push(...p.quals); autre.duo = autre.duo || p.duo; personnes.delete(cle); }
   }
   for (const p of personnes.values()) {
-    if (p.email && emailsInscrits.has(p.email)) p.deja_inscrit = true;
+    if (p.email && emailsInscrits.has(p.email) && !ADRESSE_PARTAGEE.has(normNom(p.membre))) p.deja_inscrit = true;
     // Équipiers dont on n'a pas l'adresse : le mail demande de les prévenir.
     p.sans_email = [...new Set(p.quals.flatMap(q => q.membres))]
       .filter(m => { const x = personnes.get(normNom(m)); return x && x !== p && !x.email; });
@@ -134,7 +137,7 @@ export default async function handler(req, res) {
     if (body.mode === 'apercu') {
       const p = pourEmail(body.email) || liste.find(x => x.email);
       if (!p) return res.status(404).json({ error: 'Aucun qualifié avec email' });
-      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true) });
+      return res.status(200).json({ pour: p.membre, email: p.email, ...mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true, body.repeche === true) });
     }
 
     if (body.mode === 'test') {
@@ -142,7 +145,7 @@ export default async function handler(req, res) {
       if (!p) return res.status(404).json({ error: 'Qualifié introuvable pour cet email' });
       const dest = String(body.email_test || '').trim();
       if (!emailValide(dest)) return res.status(400).json({ error: 'Adresse de test invalide' });
-      const m = mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true);
+      const m = mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true, body.repeche === true);
       const id = await envoyerMail(resendKey, dest, { subject: '[TEST] ' + m.subject, html: m.html });
       return res.status(200).json({ success: true, envoye_a: dest, mail_de: p.membre, resend_id: id });
     }
@@ -159,7 +162,7 @@ export default async function handler(req, res) {
         if (p.deja_inscrit) { resultats.push({ email: e, statut: 'ignoré : déjà inscrit' }); continue; }
         if (p.refus) { resultats.push({ email: e, statut: 'ignoré : a répondu non' }); continue; }
         try {
-          const id = await envoyerMail(resendKey, p.email, mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true));
+          const id = await envoyerMail(resendKey, p.email, mailInvitation(p, body.relance === true, body.liberee === true, body.prolonge === true, body.repeche === true));
           resultats.push({ email: e, membre: p.membre, statut: 'envoyé', resend_id: id });
         } catch (err) {
           resultats.push({ email: e, membre: p.membre, statut: 'erreur : ' + err.message });
