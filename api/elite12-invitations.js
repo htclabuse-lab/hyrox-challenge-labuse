@@ -115,7 +115,8 @@ export default async function handler(req, res) {
 
   try {
     const liste = await qualifies(db);
-    const pourEmail = e => liste.find(p => p.email && p.email === String(e || '').trim().toLowerCase());
+    // Adresse partagée par deux athlètes : celui qui n'est pas encore inscrit d'abord.
+    const pourEmail = e => { const l = liste.filter(p => p.email && p.email === String(e || '').trim().toLowerCase()); return l.find(p => !p.deja_inscrit && !p.refus) || l[0]; };
 
     if (body.mode === 'liste') {
       return res.status(200).json({
