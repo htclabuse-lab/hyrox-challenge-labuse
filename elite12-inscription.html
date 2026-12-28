@@ -445,9 +445,14 @@
   function modeleChoisi(p, piece) { return (document.querySelector(`input[name="${p}_${piece}"]:checked`) || {}).value || ''; }
   function majTaillesPiece(p, piece) {
     const t = TENUE && TENUE[val(p + '_coupe')];
-    const m = t && t[piece].find(x => x.id === modeleChoisi(p, piece));
+    // Modèle pas encore choisi : on montre quand même les tailles (celles du premier modèle),
+    // et la taille déjà choisie est gardée quand on change de modèle (2XL et XXL = même taille).
+    const m = t && (t[piece].find(x => x.id === modeleChoisi(p, piece)) || t[piece][0]);
     const sel = document.getElementById(`${p}_${piece}_taille`);
-    if (sel) sel.innerHTML = '<option value="">—</option>' + (m ? m.tailles.map(x => '<option>' + x + '</option>').join('') : '');
+    if (!sel) return;
+    const avant = sel.value, meme = x => x === avant || (/^(2XL|XXL)$/.test(x) && /^(2XL|XXL)$/.test(avant));
+    sel.innerHTML = '<option value="">—</option>' + (m ? m.tailles.map(x => '<option>' + x + '</option>').join('') : '');
+    sel.value = (m && m.tailles.find(meme)) || '';
   }
 
   // Visuel story Instagram (1080 × 1920) après paiement : nom(s), catégorie, date. Pas de tailles.
